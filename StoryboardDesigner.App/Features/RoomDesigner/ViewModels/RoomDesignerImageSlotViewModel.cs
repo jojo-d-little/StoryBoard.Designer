@@ -2,6 +2,7 @@ using System.Windows.Media.Imaging;
 using System.IO;
 using StoryboardDesigner.App.Models;
 using StoryboardDesigner.App.Services;
+using Storyboard.Foundation.Spatial;
 
 namespace StoryboardDesigner.App.ViewModels;
 
@@ -11,23 +12,60 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
     private readonly Func<string?>? _projectFilePathAccessor;
     private readonly Func<string?>? _runtimeExportDirectoryAccessor;
     private readonly string? _preferredSourceBucket;
+    private readonly int _roomWidthPixels;
+    private readonly int _roomHeightPixels;
     private bool _isPreviewVisible = true;
+    private bool _isCompositionSelected;
+    private bool _isSnapTarget;
+    private string? _cachedThumbnailPath;
+    private BitmapImage? _cachedThumbnail;
+    private bool _thumbnailCacheInitialized;
 
     public RoomDesignerImageSlotViewModel(
         RoomImageEntry entry,
         Action? onEdited = null,
         Func<string?>? projectFilePathAccessor = null,
         string? preferredSourceBucket = null,
-        Func<string?>? runtimeExportDirectoryAccessor = null)
+        Func<string?>? runtimeExportDirectoryAccessor = null,
+        int roomWidthPixels = 800,
+        int roomHeightPixels = 600,
+        bool isAdditionalCompositionPiece = false)
     {
         Entry = entry;
         _onEdited = onEdited;
         _projectFilePathAccessor = projectFilePathAccessor;
         _runtimeExportDirectoryAccessor = runtimeExportDirectoryAccessor;
         _preferredSourceBucket = preferredSourceBucket;
+        _roomWidthPixels = roomWidthPixels > 0 ? roomWidthPixels : 800;
+        _roomHeightPixels = roomHeightPixels > 0 ? roomHeightPixels : 600;
+        IsAdditionalCompositionPiece = isAdditionalCompositionPiece;
     }
 
     public RoomImageEntry Entry { get; }
+
+    public bool IsAdditionalCompositionPiece { get; }
+
+    public bool IsCompositionSelected
+    {
+        get => _isCompositionSelected;
+        set
+        {
+            if (_isCompositionSelected == value) return;
+            _isCompositionSelected = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsSnapTarget
+    {
+        get => _isSnapTarget;
+        set
+        {
+            if (_isSnapTarget == value) return;
+            _isSnapTarget = value;
+            OnPropertyChanged();
+        }
+    }
 
     public bool IsPreviewVisible
     {
@@ -130,6 +168,8 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
             Entry.OverlayOffsetX = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ResolvedDrawX));
+            OnPropertyChanged(nameof(ResolvedDrawY));
             _onEdited?.Invoke();
         }
     }
@@ -146,6 +186,8 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
             Entry.OverlayOffsetY = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ResolvedDrawX));
+            OnPropertyChanged(nameof(ResolvedDrawY));
             _onEdited?.Invoke();
         }
     }
@@ -162,6 +204,8 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
             Entry.OverlayRotationDegrees = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(ResolvedDrawX));
+            OnPropertyChanged(nameof(ResolvedDrawY));
             _onEdited?.Invoke();
         }
     }
@@ -240,6 +284,14 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
     public BitmapImage? VariantThumbnailSource => LoadThumbnail(FullImagePath);
 
+    public double ResolvedDrawX => ResolvePlacement()?.X ?? OverlayOffsetX;
+
+    public double ResolvedDrawY => ResolvePlacement()?.Y ?? OverlayOffsetY;
+
+    public double NativePixelWidth => VariantThumbnailSource?.PixelWidth ?? 0;
+
+    public double NativePixelHeight => VariantThumbnailSource?.PixelHeight ?? 0;
+
     public BitmapImage? ThumbnailSource
     {
         get => LoadThumbnail(FullImagePath);
@@ -247,6 +299,14 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
     private BitmapImage? LoadThumbnail(string path)
     {
+        if (_thumbnailCacheInitialized && string.Equals(_cachedThumbnailPath, path, StringComparison.Ordinal))
+        {
+            return _cachedThumbnail;
+        }
+
+        _thumbnailCacheInitialized = true;
+        _cachedThumbnailPath = path;
+        _cachedThumbnail = null;
         var resolvedPath = DesignerImagePathResolver.ResolveForPreview(path, _projectFilePathAccessor?.Invoke(), _preferredSourceBucket, _runtimeExportDirectoryAccessor?.Invoke());
         if (string.IsNullOrWhiteSpace(resolvedPath) || !File.Exists(resolvedPath))
         {
@@ -261,9 +321,38 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
             image.UriSource = new Uri(resolvedPath, UriKind.Absolute);
             image.EndInit();
             image.Freeze();
-            return image;
+            _cachedThumbnail = image;
+            return _cachedThumbnail;
         }
         catch
+        {
+            return null;
+        }
+    }
+
+    public IReadOnlyList<(double X, double Y)> ResolveTransformedCorners(double? offsetX = null, double? offsetY = null)
+    {
+        return ResolvePlacement(offsetX, offsetY)?.Corners ?? Array.Empty<(double X, double Y)>();
+    }
+
+    private RoomImagePlacementResult? ResolvePlacement(double? offsetX = null, double? offsetY = null)
+    {
+        var bitmap = VariantThumbnailSource;
+        if (bitmap is null || bitmap.PixelWidth <= 0 || bitmap.PixelHeight <= 0) return null;
+
+        try
+        {
+            return RoomImagePlacementMath.Resolve(
+                Entry.Slot,
+                _roomWidthPixels,
+                _roomHeightPixels,
+                bitmap.PixelWidth,
+                bitmap.PixelHeight,
+                offsetX ?? Entry.OverlayOffsetX,
+                offsetY ?? Entry.OverlayOffsetY,
+                Entry.OverlayRotationDegrees);
+        }
+        catch (ArgumentOutOfRangeException)
         {
             return null;
         }
@@ -281,9 +370,16 @@ public sealed class RoomDesignerImageSlotViewModel : ViewModelBase
 
     public void RefreshPreview()
     {
+        _thumbnailCacheInitialized = false;
+        _cachedThumbnailPath = null;
+        _cachedThumbnail = null;
         OnPropertyChanged(nameof(FullImagePath));
         OnPropertyChanged(nameof(VariantThumbnailSource));
         OnPropertyChanged(nameof(ThumbnailSource));
+        OnPropertyChanged(nameof(ResolvedDrawX));
+        OnPropertyChanged(nameof(ResolvedDrawY));
+        OnPropertyChanged(nameof(NativePixelWidth));
+        OnPropertyChanged(nameof(NativePixelHeight));
         OnPropertyChanged(nameof(HasConfiguredImage));
         OnPropertyChanged(nameof(DirectionStatusText));
     }

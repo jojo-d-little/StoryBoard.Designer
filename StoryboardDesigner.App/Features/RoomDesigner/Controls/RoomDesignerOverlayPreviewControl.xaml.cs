@@ -28,6 +28,12 @@ public partial class RoomDesignerOverlayPreviewControl : System.Windows.Controls
     private RoomDesignerRenderOrderItemViewModel? _dragSpawnPointItem;
     private Ellipse? _spawnPointMarker;
     private RoomDesignerTabViewModel? _observedTab;
+    private bool _isDraggingDirectionPiece;
+    private Point _directionPieceDragStart;
+    private double _directionPieceOriginX;
+    private double _directionPieceOriginY;
+    private RoomDesignerImageSlotViewModel? _dragDirectionPiece;
+    private Grid? _dragDirectionPieceVisual;
 
     public RoomDesignerOverlayPreviewControl()
     {
@@ -110,6 +116,12 @@ public partial class RoomDesignerOverlayPreviewControl : System.Windows.Controls
         if (DataContext is RoomDesignerTabViewModel tab)
         {
             tab.SelectedRoomChildObject = previewObject;
+        }
+
+        if (previewObject.GameObject.IsPartOfParent)
+        {
+            e.Handled = true;
+            return;
         }
 
         var presenter = FindAncestor<ContentPresenter>(button);
@@ -238,10 +250,31 @@ public partial class RoomDesignerOverlayPreviewControl : System.Windows.Controls
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (DataContext is not RoomDesignerTabViewModel tab || tab.SelectedRoomChildObject is null)
+        if (DataContext is not RoomDesignerTabViewModel tab)
         {
             return;
         }
+
+        if (e.Key == Key.Escape && tab.SelectedDirectionPiece is not null && tab.UndoLastDirectionPieceMove())
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (tab.SelectedDirectionPiece is { } selectedPiece)
+        {
+            var pieceDeltaX = e.Key switch { Key.Left => -1d, Key.Right => 1d, _ => 0d };
+            var pieceDeltaY = e.Key switch { Key.Up => -1d, Key.Down => 1d, _ => 0d };
+            if (pieceDeltaX != 0 || pieceDeltaY != 0)
+            {
+                selectedPiece.OverlayOffsetX += pieceDeltaX;
+                selectedPiece.OverlayOffsetY += pieceDeltaY;
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (tab.SelectedRoomChildObject is null) return;
 
         var step = tab.GetKeyboardNudgeStep((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift);
         var deltaX = 0.0;
@@ -281,6 +314,75 @@ public partial class RoomDesignerOverlayPreviewControl : System.Windows.Controls
         {
             e.Handled = true;
         }
+    }
+
+    private void DirectionPiece_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Grid visual
+            || visual.DataContext is not RoomDesignerImageSlotViewModel piece
+            || DataContext is not RoomDesignerTabViewModel tab
+            || !tab.IsCompositionPiece(piece)) return;
+
+        tab.SelectedDirectionPiece = piece;
+        _isDraggingDirectionPiece = true;
+        _dragDirectionPiece = piece;
+        _dragDirectionPieceVisual = visual;
+        _directionPieceDragStart = e.GetPosition(PreviewLayerGrid);
+        _directionPieceOriginX = piece.OverlayOffsetX;
+        _directionPieceOriginY = piece.OverlayOffsetY;
+        visual.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void DirectionPiece_OnPreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isDraggingDirectionPiece || _dragDirectionPieceVisual is null || e.LeftButton != MouseButtonState.Pressed) return;
+        var current = e.GetPosition(PreviewLayerGrid);
+        if (_dragDirectionPieceVisual.RenderTransform is TransformGroup { Children.Count: > 1 } transforms
+            && transforms.Children[1] is TranslateTransform translation)
+        {
+            translation.X = current.X - _directionPieceDragStart.X;
+            translation.Y = current.Y - _directionPieceDragStart.Y;
+        }
+        e.Handled = true;
+    }
+
+    private void DirectionPiece_OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isDraggingDirectionPiece || _dragDirectionPiece is null || DataContext is not RoomDesignerTabViewModel tab) return;
+        var current = e.GetPosition(PreviewLayerGrid);
+        var deltaX = current.X - _directionPieceDragStart.X;
+        var deltaY = current.Y - _directionPieceDragStart.Y;
+        var scaleX = tab.DesignerCanvasWidth > 0 && PreviewLayerGrid.ActualWidth > 0
+            ? PreviewLayerGrid.ActualWidth / tab.DesignerCanvasWidth
+            : 1;
+        var scaleY = tab.DesignerCanvasHeight > 0 && PreviewLayerGrid.ActualHeight > 0
+            ? PreviewLayerGrid.ActualHeight / tab.DesignerCanvasHeight
+            : 1;
+
+        if (_dragDirectionPieceVisual is not null)
+        {
+            if (_dragDirectionPieceVisual.RenderTransform is TransformGroup { Children.Count: > 1 } transforms
+                && transforms.Children[1] is TranslateTransform translation)
+            {
+                translation.X = 0;
+                translation.Y = 0;
+            }
+            _dragDirectionPieceVisual.ReleaseMouseCapture();
+        }
+
+        tab.CommitDirectionPieceDrag(
+            _dragDirectionPiece,
+            _directionPieceOriginX,
+            _directionPieceOriginY,
+            scaleX > 0 ? deltaX / scaleX : deltaX,
+            scaleY > 0 ? deltaY / scaleY : deltaY,
+            (scaleX + scaleY) / 2);
+
+        _dragDirectionPiece = null;
+        _dragDirectionPieceVisual = null;
+        _isDraggingDirectionPiece = false;
+        e.Handled = true;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)

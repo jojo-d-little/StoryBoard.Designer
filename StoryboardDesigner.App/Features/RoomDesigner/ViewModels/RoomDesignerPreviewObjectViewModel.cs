@@ -19,6 +19,9 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
     private readonly Func<string?>? _projectFilePathAccessor;
     private readonly Func<string?>? _runtimeExportDirectoryAccessor;
     private readonly Func<Guid, GameObject?>? _definitionResolver;
+    private readonly double? _previewPositionX;
+    private readonly double? _previewPositionY;
+    private readonly double? _previewRoomRotationDegrees;
     private bool _isSelected;
     private int _drawOrderZIndex;
     private string? _selectedPreviewVariantName;
@@ -31,13 +34,19 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
         Action? onEdited = null,
         Func<string?>? projectFilePathAccessor = null,
         Func<Guid, GameObject?>? definitionResolver = null,
-        Func<string?>? runtimeExportDirectoryAccessor = null)
+        Func<string?>? runtimeExportDirectoryAccessor = null,
+        double? previewPositionX = null,
+        double? previewPositionY = null,
+        double? previewRoomRotationDegrees = null)
     {
         GameObject = gameObject;
         _onEdited = onEdited;
         _projectFilePathAccessor = projectFilePathAccessor;
         _runtimeExportDirectoryAccessor = runtimeExportDirectoryAccessor;
         _definitionResolver = definitionResolver;
+        _previewPositionX = previewPositionX;
+        _previewPositionY = previewPositionY;
+        _previewRoomRotationDegrees = previewRoomRotationDegrees;
         _effectiveDefinitionOwnedSource = gameObject;
         SelectPreviewVariantCommand = new RelayCommandOfT<string>(SelectPreviewVariant);
         RefreshEffectiveDefinitionOwnedSource();
@@ -110,10 +119,10 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
 
     public double PositionX
     {
-        get => GameObject.PositionX;
+        get => _previewPositionX ?? GameObject.PositionX;
         set
         {
-            if (GameObject.IsPartOfParent && GameObject.IsRoomInstance)
+            if (GameObject.IsPartOfParent)
             {
                 return;
             }
@@ -130,10 +139,10 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
 
     public double PositionY
     {
-        get => GameObject.PositionY;
+        get => _previewPositionY ?? GameObject.PositionY;
         set
         {
-            if (GameObject.IsPartOfParent && GameObject.IsRoomInstance)
+            if (GameObject.IsPartOfParent)
             {
                 return;
             }
@@ -150,10 +159,10 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
 
     public double RoomRotationDegrees
     {
-        get => GameObject.ImageRotationDegrees;
+        get => _previewRoomRotationDegrees ?? GameObject.ImageRotationDegrees;
         set
         {
-            if (GameObject.IsPartOfParent && GameObject.IsRoomInstance)
+            if (GameObject.IsPartOfParent)
             {
                 return;
             }

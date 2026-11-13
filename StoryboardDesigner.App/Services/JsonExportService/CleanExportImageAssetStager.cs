@@ -2,6 +2,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows.Media.Imaging;
 using Storyboard.Shared.RuntimeContracts.Dtos;
 using Storyboard.Shared.RuntimeContracts.Enums;
 using StoryboardDesigner.App.Models;
@@ -19,6 +20,7 @@ internal sealed class CleanExportImageAssetStager
     private readonly string? _projectRootFolder;
     private readonly Dictionary<string, StagedImageAsset> _stagedAssetsByHash = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StagedImageAsset> _stagedAssetsBySourcePath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (int Width, int Height)> _pixelDimensionsByRelativePath = new(StringComparer.Ordinal);
 
     public CleanExportImageAssetStager(string sharedImagesFolderPath, string? projectRootFolder)
     {
@@ -78,6 +80,11 @@ internal sealed class CleanExportImageAssetStager
         File.WriteAllBytes(targetPath, imageBytes);
 
         var relativePath = NormalizeToRelativeAssetPath(Path.Combine(CleanAssetsFolderName, CleanImagesFolderName, normalizedSubfolder, fileName));
+        if (TryReadPixelDimensions(imageBytes, out var width, out var height))
+        {
+            _pixelDimensionsByRelativePath[relativePath] = (width, height);
+        }
+
         var stagedAsset = StagedImageAsset.CreateResolved(hash, relativePath, imageBytes.Length);
         stagedAsset.RegisterReference(normalizedSourcePath, reference);
 
@@ -85,6 +92,21 @@ internal sealed class CleanExportImageAssetStager
         _stagedAssetsBySourcePath[sourceKey] = stagedAsset;
 
         return relativePath;
+    }
+
+    public bool TryGetPixelDimensions(string? stagedRelativePath, out int width, out int height)
+    {
+        if (!string.IsNullOrWhiteSpace(stagedRelativePath)
+            && _pixelDimensionsByRelativePath.TryGetValue(stagedRelativePath, out var dimensions))
+        {
+            width = dimensions.Width;
+            height = dimensions.Height;
+            return true;
+        }
+
+        width = 0;
+        height = 0;
+        return false;
     }
 
     public void WriteManifest(string manifestPath, JsonSerializerOptions options)
@@ -266,6 +288,30 @@ internal sealed class CleanExportImageAssetStager
         return string.IsNullOrWhiteSpace(extension)
             ? ".bin"
             : extension.ToLowerInvariant();
+    }
+
+    private static bool TryReadPixelDimensions(byte[] imageBytes, out int width, out int height)
+    {
+        try
+        {
+            using var stream = new MemoryStream(imageBytes, writable: false);
+            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames.FirstOrDefault();
+            if (frame is not null && frame.PixelWidth > 0 && frame.PixelHeight > 0)
+            {
+                width = frame.PixelWidth;
+                height = frame.PixelHeight;
+                return true;
+            }
+        }
+        catch
+        {
+            // Staging keeps its existing behavior for unsupported or malformed image assets.
+        }
+
+        width = 0;
+        height = 0;
+        return false;
     }
 }
 

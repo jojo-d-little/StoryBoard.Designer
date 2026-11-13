@@ -50,40 +50,69 @@
                         <ItemsControl ItemsSource="{Binding OverlayPreviewSlots}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <Grid />
+                                    <Canvas />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding ResolvedDrawX}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding ResolvedDrawY}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid HorizontalAlignment="{Binding OverlayHorizontalAlignment}"
-                                          VerticalAlignment="{Binding OverlayVerticalAlignment}">
+                                    <Grid Width="{Binding NativePixelWidth}"
+                                          Height="{Binding NativePixelHeight}"
+                                          RenderTransformOrigin="0,0"
+                                          Cursor="SizeAll"
+                                          PreviewMouseLeftButtonDown="DirectionPiece_OnPreviewMouseLeftButtonDown"
+                                          PreviewMouseMove="DirectionPiece_OnPreviewMouseMove"
+                                          PreviewMouseLeftButtonUp="DirectionPiece_OnPreviewMouseLeftButtonUp">
                                         <Grid.RenderTransform>
-                                            <TranslateTransform X="{Binding OverlayOffsetX}" Y="{Binding OverlayOffsetY}" />
+                                            <TransformGroup>
+                                                <RotateTransform Angle="{Binding OverlayRotationDegrees}" />
+                                                <TranslateTransform />
+                                            </TransformGroup>
                                         </Grid.RenderTransform>
                                         <Image Source="{Binding VariantThumbnailSource}"
+                                               Width="{Binding NativePixelWidth}"
+                                               Height="{Binding NativePixelHeight}"
                                                Stretch="None"
                                                HorizontalAlignment="Left"
-                                               VerticalAlignment="Top">
-                                            <Image.LayoutTransform>
-                                                <RotateTransform Angle="{Binding OverlayRotationDegrees}" />
-                                            </Image.LayoutTransform>
-                                        </Image>
+                                               VerticalAlignment="Top" />
+                                        <Rectangle IsHitTestVisible="False" Stroke="#2563EB" StrokeThickness="2">
+                                            <Rectangle.Style>
+                                                <Style TargetType="Rectangle">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCompositionSelected}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Rectangle.Style>
+                                        </Rectangle>
+                                        <Rectangle IsHitTestVisible="False" Stroke="#D97706" StrokeThickness="2" StrokeDashArray="3,2">
+                                            <Rectangle.Style>
+                                                <Style TargetType="Rectangle">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsSnapTarget}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Rectangle.Style>
+                                        </Rectangle>
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </Grid>
 
-                    <Image Source="{Binding IndependentPreviewImageSource}"
-                           Stretch="None"
-                           HorizontalAlignment="Left"
-                           VerticalAlignment="Top"
-                           RenderTransformOrigin="{Binding OverlayPreviewDirectionalRenderTransformOrigin}">
-                        <Image.RenderTransform>
-                            <RotateTransform Angle="{Binding OverlayPreviewDirectionalRotation}" />
-                        </Image.RenderTransform>
-                        <Image.Style>
-                            <Style TargetType="Image">
+                    <ItemsControl ItemsSource="{Binding IndependentPreviewSlots}">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsIndependentMode}" Value="True">
@@ -91,8 +120,65 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </Image.Style>
-                    </Image>
+                        </ItemsControl.Style>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding ResolvedDrawX}" />
+                                <Setter Property="Canvas.Top" Value="{Binding ResolvedDrawY}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Width="{Binding NativePixelWidth}"
+                                      Height="{Binding NativePixelHeight}"
+                                      RenderTransformOrigin="0,0"
+                                      Cursor="SizeAll"
+                                      PreviewMouseLeftButtonDown="DirectionPiece_OnPreviewMouseLeftButtonDown"
+                                      PreviewMouseMove="DirectionPiece_OnPreviewMouseMove"
+                                      PreviewMouseLeftButtonUp="DirectionPiece_OnPreviewMouseLeftButtonUp">
+                                    <Grid.RenderTransform>
+                                        <TransformGroup>
+                                            <RotateTransform Angle="{Binding OverlayRotationDegrees}" />
+                                            <TranslateTransform />
+                                        </TransformGroup>
+                                    </Grid.RenderTransform>
+                                    <Image Source="{Binding VariantThumbnailSource}"
+                                           Width="{Binding NativePixelWidth}"
+                                           Height="{Binding NativePixelHeight}"
+                                           Stretch="None"
+                                           HorizontalAlignment="Left"
+                                           VerticalAlignment="Top" />
+                                    <Rectangle IsHitTestVisible="False" Stroke="#2563EB" StrokeThickness="2">
+                                        <Rectangle.Style>
+                                            <Style TargetType="Rectangle">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsCompositionSelected}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Rectangle.Style>
+                                    </Rectangle>
+                                    <Rectangle IsHitTestVisible="False" Stroke="#D97706" StrokeThickness="2" StrokeDashArray="3,2">
+                                        <Rectangle.Style>
+                                            <Style TargetType="Rectangle">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSnapTarget}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Rectangle.Style>
+                                    </Rectangle>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
                     <Canvas x:Name="GridOverlayCanvas" IsHitTestVisible="False">
                         <Canvas.Style>

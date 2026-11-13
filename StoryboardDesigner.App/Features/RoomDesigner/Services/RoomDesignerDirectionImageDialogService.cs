@@ -7,7 +7,7 @@ namespace StoryboardDesigner.App.Services;
 
 public sealed class RoomDesignerDirectionImageDialogService : IRoomDesignerDirectionImageDialogService
 {
-    private readonly Dictionary<(Guid roomId, RoomImageSlot slot), IRoomDesignerDirectionImageDialogWindow> _openEditors = new();
+    private readonly Dictionary<(Guid roomId, RoomImageEntry entry), IRoomDesignerDirectionImageDialogWindow> _openEditors = new();
     private readonly Func<RoomDesignerImageSlotViewModel, IRoomDesignerDirectionImageDialogWindow> _windowFactory;
 
     public RoomDesignerDirectionImageDialogService()
@@ -22,7 +22,7 @@ public sealed class RoomDesignerDirectionImageDialogService : IRoomDesignerDirec
 
     public void OpenOrFocus(Guid roomId, RoomDesignerImageSlotViewModel slot)
     {
-        var key = (roomId, slot.Entry.Slot);
+        var key = (roomId, slot.Entry);
         if (_openEditors.TryGetValue(key, out var existing))
         {
             existing.Activate();

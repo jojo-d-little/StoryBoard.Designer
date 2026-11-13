@@ -8,9 +8,11 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Windows.Media.Imaging;
 using Storyboard.Shared.RuntimeContracts.Dtos;
 using Storyboard.Shared.RuntimeContracts.Enums;
 using Storyboard.Shared.DesignerContracts;
+using Storyboard.Foundation.Spatial;
 using StoryboardDesigner.App.Models;
 using StoryboardDesigner.App.Validation.Contracts;
 using StoryboardDesigner.App.Validation.Execution;
@@ -451,7 +453,7 @@ public sealed class JsonExportService : IJsonExportService
         var allObjectTemplates = project.EnumerateAllObjectTemplateRoots().ToList();
         var mappedObjectTemplates = allObjectTemplates.Select(obj => ToProjectGameObjectDto(obj, null, scopeKindOverride: ScopeNodeKind.Templates, linkedActionLookup: linkedActionLookup)).ToList();
         var mappedBaseObjects = project.BaseObjects.Select(obj => ToProjectGameObjectDto(obj, null, scopeKindOverride: ScopeNodeKind.Templates, linkedActionLookup: linkedActionLookup)).ToList();
-        var mappedRoomTemplates = project.EnumerateAllRoomTemplateRoots().Select(room => ToRoomTemplateDto(room, linkedActionLookup)).ToList();
+        var mappedRoomTemplates = project.EnumerateAllRoomTemplateRoots().Select(room => ToRoomTemplateDto(room, linkedActionLookup, projectFolder)).ToList();
         var mappedPhaseBooks = project.PhaseBooks.Select(phase => ToPhaseNodeDto(phase, linkedActionLookup)).ToList();
         var mappedPhases = FlattenPhaseDtos(mappedPhaseBooks)
             .Select(ToPhaseSidecarDto)
@@ -641,17 +643,11 @@ public sealed class JsonExportService : IJsonExportService
                     .Distinct()
                     .ToList(),
                 GameObjects = new List<ProjectGameObjectDto>(),
-                Images = room.Images.Select(i => new RoomImageDto
-                {
-                    Slot = i.Slot,
-                    OverlayRenderOrder = i.OverlayRenderOrder,
-                    OverlayOffsetX = i.OverlayOffsetX,
-                    OverlayOffsetY = i.OverlayOffsetY,
-                    OverlayRotationDegrees = i.OverlayRotationDegrees,
-                    FullImagePath = i.Image.FullImagePath,
-                    GrayMapImagePath = i.Image.GrayMapImagePath,
-                    NormalMapImagePath = i.Image.NormalMapImagePath
-                }).ToList(),
+                Images = BuildProjectRoomImageDtos(
+                    room,
+                    ResolveEffectiveRoomCanvasWidth(project, room),
+                    ResolveEffectiveRoomCanvasHeight(project, room),
+                    projectFolder),
                 GameProperties = room.Variables.Select(ToVariableDto).ToList(),
                 EnvironmentalEffects = ToEnvironmentalEffectDtos(room.EnvironmentalEffects),
                 AdditionalVerbs = room.AdditionalVerbs.ToList(),
@@ -1425,7 +1421,8 @@ public sealed class JsonExportService : IJsonExportService
 
     private static RoomDto ToRoomTemplateDto(
         Room room,
-        IReadOnlyDictionary<Guid, CommandAction> linkedActionLookup)
+        IReadOnlyDictionary<Guid, CommandAction> linkedActionLookup,
+        string? projectRootFolder)
     {
         var roomObjects = room.GameObjects;
         return new RoomDto
@@ -1466,17 +1463,11 @@ public sealed class JsonExportService : IJsonExportService
                     ScopeNodeKind.Templates,
                     linkedActionLookup))
                 .ToList(),
-            Images = room.Images.Select(i => new RoomImageDto
-            {
-                Slot = i.Slot,
-                OverlayRenderOrder = i.OverlayRenderOrder,
-                OverlayOffsetX = i.OverlayOffsetX,
-                OverlayOffsetY = i.OverlayOffsetY,
-                OverlayRotationDegrees = i.OverlayRotationDegrees,
-                FullImagePath = i.Image.FullImagePath,
-                GrayMapImagePath = i.Image.GrayMapImagePath,
-                NormalMapImagePath = i.Image.NormalMapImagePath
-            }).ToList()
+            Images = BuildProjectRoomImageDtos(
+                room,
+                room.RoomImageCanvasWidth,
+                room.RoomImageCanvasHeight,
+                projectRootFolder)
         };
     }
 
@@ -2172,21 +2163,7 @@ public sealed class JsonExportService : IJsonExportService
                 SoundEffectLibraryEntries = NullIfEmpty(room.SoundEffectLibraryEntries
                     .Select(entry => ToCleanSoundEntryForScope(entry, $"room:{room.Id:D}"))
                     .ToList()),
-                Images = NullIfEmpty(room.Images
-                    .OrderBy(image => image.Slot.ToString(), StringComparer.OrdinalIgnoreCase)
-                    .Select(image => new RuntimeRoomImageDto
-                    {
-                        Slot = image.Slot,
-                        OverlayRenderOrder = image.OverlayRenderOrder,
-                        ImagePathSemantics = "runtimeExportRelative",
-                        OverlayOffsetX = image.OverlayOffsetX,
-                        OverlayOffsetY = image.OverlayOffsetY,
-                        OverlayRotationDegrees = image.OverlayRotationDegrees,
-                        FullImagePath = imageAssetStager.ResolveAndStage(image.Image.FullImagePath, $"room:{room.Id:N}:slot:{image.Slot}:full"),
-                        GrayMapImagePath = imageAssetStager.ResolveAndStage(image.Image.GrayMapImagePath, $"room:{room.Id:N}:slot:{image.Slot}:gray"),
-                        NormalMapImagePath = imageAssetStager.ResolveAndStage(image.Image.NormalMapImagePath, $"room:{room.Id:N}:slot:{image.Slot}:normal")
-                    })
-                    .ToList())
+                Images = NullIfEmpty(BuildRuntimeRoomImageDtos(project, room, imageAssetStager))
             };
 
             // Scope-kind room files persist id references for room-owned objects.
@@ -5485,6 +5462,166 @@ public sealed class JsonExportService : IJsonExportService
         return room.RoomImageCanvasHeight > 0
             ? room.RoomImageCanvasHeight
             : (project.RoomImageCanvasHeight > 0 ? project.RoomImageCanvasHeight : 600);
+    }
+
+    private static List<RuntimeRoomImageDto> BuildRuntimeRoomImageDtos(
+        ProjectModel project,
+        Room room,
+        CleanExportImageAssetStager imageAssetStager)
+    {
+        var effectiveWidth = ResolveEffectiveRoomCanvasWidth(project, room);
+        var effectiveHeight = ResolveEffectiveRoomCanvasHeight(project, room);
+        var baseOrders = room.Images
+            .GroupBy(static image => image.Slot)
+            .ToDictionary(static group => group.Key, static group => group.First().OverlayRenderOrder);
+
+        return room.Images
+            .Select((image, index) =>
+            {
+                var reference = $"room:{room.Id:N}:slot:{image.Slot}:occurrence:{index}";
+                var fullPath = imageAssetStager.ResolveAndStage(image.Image.FullImagePath, $"{reference}:full");
+                var grayPath = imageAssetStager.ResolveAndStage(image.Image.GrayMapImagePath, $"{reference}:gray");
+                var normalPath = imageAssetStager.ResolveAndStage(image.Image.NormalMapImagePath, $"{reference}:normal");
+                var placement = imageAssetStager.TryGetPixelDimensions(fullPath, out var bitmapWidth, out var bitmapHeight)
+                    ? ResolveRoomImagePlacement(image, effectiveWidth, effectiveHeight, bitmapWidth, bitmapHeight)
+                    : null;
+
+                return new
+                {
+                    Image = new RuntimeRoomImageDto
+                    {
+                        Slot = image.Slot,
+                        OverlayRenderOrder = baseOrders[image.Slot],
+                        ImagePathSemantics = "runtimeExportRelative",
+                        OverlayOffsetX = image.OverlayOffsetX,
+                        OverlayOffsetY = image.OverlayOffsetY,
+                        OverlayRotationDegrees = image.OverlayRotationDegrees,
+                        FullImagePath = fullPath,
+                        GrayMapImagePath = grayPath,
+                        NormalMapImagePath = normalPath,
+                        ResolvedPlacement = placement is null ? null : new RuntimeResolvedRoomImagePlacementDto
+                        {
+                            AnchorX = placement.AnchorX,
+                            AnchorY = placement.AnchorY,
+                            IconOffsetX = placement.IconOffsetX,
+                            IconOffsetY = placement.IconOffsetY,
+                            X = placement.X,
+                            Y = placement.Y
+                        }
+                    },
+                    OriginalIndex = index,
+                    GroupOrder = baseOrders[image.Slot],
+                    Slot = image.Slot
+                };
+            })
+            .OrderBy(static item => item.GroupOrder)
+            .ThenBy(static item => item.Slot)
+            .ThenBy(static item => item.OriginalIndex)
+            .Select(static item => item.Image)
+            .ToList();
+    }
+
+    private static RoomImagePlacementResult? ResolveRoomImagePlacement(
+        RoomImageEntry image,
+        int roomWidth,
+        int roomHeight,
+        int bitmapWidth,
+        int bitmapHeight)
+    {
+        if (string.IsNullOrWhiteSpace(image.Image.FullImagePath))
+        {
+            return null;
+        }
+
+        return RoomImagePlacementMath.Resolve(
+            image.Slot,
+            roomWidth,
+            roomHeight,
+            bitmapWidth,
+            bitmapHeight,
+            image.OverlayOffsetX,
+            image.OverlayOffsetY,
+            image.OverlayRotationDegrees);
+    }
+
+    private static List<RoomImageDto> BuildProjectRoomImageDtos(
+        Room room,
+        int roomWidth,
+        int roomHeight,
+        string? projectRootFolder)
+    {
+        var baseOrders = room.Images
+            .GroupBy(static image => image.Slot)
+            .ToDictionary(static group => group.Key, static group => group.First().OverlayRenderOrder);
+
+        return room.Images
+            .Select((image, index) => new
+            {
+                Image = image,
+                Index = index,
+                GroupOrder = baseOrders[image.Slot]
+            })
+            .OrderBy(static item => item.GroupOrder)
+            .ThenBy(static item => item.Image.Slot)
+            .ThenBy(static item => item.Index)
+            .Select(item => new RoomImageDto
+            {
+                Slot = item.Image.Slot,
+                OverlayRenderOrder = item.GroupOrder,
+                OverlayOffsetX = item.Image.OverlayOffsetX,
+                OverlayOffsetY = item.Image.OverlayOffsetY,
+                OverlayRotationDegrees = item.Image.OverlayRotationDegrees,
+                FullImagePath = item.Image.Image.FullImagePath,
+                GrayMapImagePath = item.Image.Image.GrayMapImagePath,
+                NormalMapImagePath = item.Image.Image.NormalMapImagePath,
+                ResolvedPlacement = TryResolveSourceRoomImagePlacement(
+                    item.Image,
+                    roomWidth,
+                    roomHeight,
+                    projectRootFolder)
+            })
+            .ToList();
+    }
+
+    private static ResolvedRoomImagePlacementDto? TryResolveSourceRoomImagePlacement(
+        RoomImageEntry image,
+        int roomWidth,
+        int roomHeight,
+        string? projectRootFolder)
+    {
+        if (string.IsNullOrWhiteSpace(image.Image.FullImagePath)
+            || !AssetSourcePathResolver.TryResolveConfiguredPath(image.Image.FullImagePath, projectRootFolder, out var sourcePath)
+            || !File.Exists(sourcePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var bytes = File.ReadAllBytes(sourcePath);
+            using var stream = new MemoryStream(bytes, writable: false);
+            var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames.FirstOrDefault();
+            if (frame is null || frame.PixelWidth <= 0 || frame.PixelHeight <= 0)
+            {
+                return null;
+            }
+
+            var placement = ResolveRoomImagePlacement(image, roomWidth, roomHeight, frame.PixelWidth, frame.PixelHeight);
+            return placement is null ? null : new ResolvedRoomImagePlacementDto
+            {
+                AnchorX = placement.AnchorX,
+                AnchorY = placement.AnchorY,
+                IconOffsetX = placement.IconOffsetX,
+                IconOffsetY = placement.IconOffsetY,
+                X = placement.X,
+                Y = placement.Y
+            };
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static List<string> DeriveOccupiedCellIds(

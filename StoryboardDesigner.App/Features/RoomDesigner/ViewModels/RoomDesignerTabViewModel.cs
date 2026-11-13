@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Windows.Input;
+using Microsoft.Win32;
 using StoryboardDesigner.App.Models;
 using StoryboardDesigner.App.Services;
 
@@ -11,6 +12,8 @@ namespace StoryboardDesigner.App.ViewModels;
 public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 {
     private readonly record struct RoomChildMoveUndoEntry(Guid ObjectId, double PreviousX, double PreviousY, double NextX, double NextY);
+    private readonly record struct RoomImageMoveUndoEntry(RoomImageEntry Entry, double PreviousX, double PreviousY, double NextX, double NextY);
+    private readonly record struct StructuralPartPreviewPlacement(double X, double Y, double RotationDegrees);
 
     private readonly Action? _onEdited;
     private readonly Action<RoomDesignerTabViewModel>? _onDesignerPreferencesChanged;
@@ -20,6 +23,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
     private readonly Func<GameObject, bool>? _editRoomChildObjectImageAction;
     private readonly Area? _area;
     private readonly Stack<RoomChildMoveUndoEntry> _roomChildMoveUndoStack = new();
+    private readonly Stack<RoomImageMoveUndoEntry> _roomImageMoveUndoStack = new();
     private readonly HashSet<GameObject> _definitionSettingsSubscriptions = new();
     private readonly HashSet<GameObject> _rootPlacementSubscriptions = new();
     private readonly Dictionary<Guid, (Guid ParentPlacementId, int? RelativeOrder)> _derivedStructuralPartOrders = new();
@@ -32,6 +36,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
     private RoomDesignerImageSlotViewModel? _selectedDirectionSlot;
     private RoomDesignerPreviewObjectViewModel? _selectedRoomChildObject;
     private RoomDesignerRenderOrderItemViewModel? _selectedRoomRenderOrderItem;
+    private RoomDesignerImageSlotViewModel? _selectedDirectionPiece;
+    private RoomDesignerImageSlotViewModel? _snapToDirectionPiece;
     private bool _isUpdatingRenderOrderSelection;
     private string _roomChildObjectFilter = "All";
     private RoomDesignerPreviewPlacementComparisonMode _previewPlacementComparisonMode = RoomDesignerPreviewPlacementComparisonMode.SharedOnly;
@@ -75,6 +81,12 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         MoveRoomChildObjectDownCommand = new RelayCommandOfT<object>(MoveRoomChildObjectDown, CanMoveRoomChildObjectDown);
         EditRoomChildObjectImageCommand = new RelayCommandOfT<RoomDesignerPreviewObjectViewModel>(EditRoomChildObjectImage);
         ToggleDefaultSpawnPointCommand = new RelayCommand(ToggleDefaultSpawnPoint);
+        AddDirectionPiecesCommand = new RelayCommand(AddDirectionPieces);
+        DuplicateDirectionPieceCommand = new RelayCommand(DuplicateSelectedDirectionPiece, () => SelectedDirectionPiece is not null);
+        RemoveDirectionPieceCommand = new RelayCommand(RemoveSelectedDirectionPiece, () => SelectedDirectionPiece is not null);
+        MoveDirectionPieceUpCommand = new RelayCommand(MoveSelectedDirectionPieceUp, CanMoveSelectedDirectionPieceUp);
+        MoveDirectionPieceDownCommand = new RelayCommand(MoveSelectedDirectionPieceDown, CanMoveSelectedDirectionPieceDown);
+        SetSnapToDirectionPieceCommand = new RelayCommandOfT<RoomDesignerImageSlotViewModel>(SetSnapToDirectionPiece);
         BuildImageSlots();
         BuildRoomChildObjects();
     }
@@ -142,6 +154,116 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
     public ICommand MoveRoomChildObjectDownCommand { get; }
     public ICommand EditRoomChildObjectImageCommand { get; }
     public ICommand ToggleDefaultSpawnPointCommand { get; }
+    public ICommand AddDirectionPiecesCommand { get; }
+    public ICommand DuplicateDirectionPieceCommand { get; }
+    public ICommand RemoveDirectionPieceCommand { get; }
+    public ICommand MoveDirectionPieceUpCommand { get; }
+    public ICommand MoveDirectionPieceDownCommand { get; }
+    public ICommand SetSnapToDirectionPieceCommand { get; }
+
+    public RoomDesignerImageSlotViewModel? SelectedDirectionPiece
+    {
+        get => _selectedDirectionPiece;
+        set
+        {
+            if (ReferenceEquals(_selectedDirectionPiece, value)) return;
+            if (_selectedDirectionPiece is not null) _selectedDirectionPiece.IsCompositionSelected = false;
+            _selectedDirectionPiece = value;
+            if (_selectedDirectionPiece is not null) _selectedDirectionPiece.IsCompositionSelected = true;
+            OnPropertyChanged();
+            RaiseDirectionPieceCommandStates();
+        }
+    }
+
+    public RoomDesignerImageSlotViewModel? SnapToDirectionPiece => _snapToDirectionPiece;
+
+    public bool IsCompositionPiece(RoomDesignerImageSlotViewModel? item) => item is not null
+        && Room.Images.FirstOrDefault(image => image.Slot == item.Entry.Slot) is { } baseEntry
+        && !ReferenceEquals(baseEntry, item.Entry);
+
+    public void SetSnapToDirectionPiece(RoomDesignerImageSlotViewModel? item)
+    {
+        if (item is not null && item.Entry.Slot == RoomImageSlot.Default) return;
+        if (ReferenceEquals(_snapToDirectionPiece, item)) return;
+        if (_snapToDirectionPiece is not null) _snapToDirectionPiece.IsSnapTarget = false;
+        _snapToDirectionPiece = item;
+        if (_snapToDirectionPiece is not null) _snapToDirectionPiece.IsSnapTarget = true;
+        OnPropertyChanged(nameof(SnapToDirectionPiece));
+    }
+
+    public bool CommitDirectionPieceDrag(RoomDesignerImageSlotViewModel item, double originX, double originY, double deltaX, double deltaY, double screenScale)
+    {
+        if (!IsCompositionPiece(item) || !double.IsFinite(deltaX) || !double.IsFinite(deltaY)) return false;
+
+        var nextX = originX + deltaX;
+        var nextY = originY + deltaY;
+        var target = SnapToDirectionPiece;
+        var snappedToTarget = false;
+        if (target is not null && target.Entry.Slot == item.Entry.Slot && !ReferenceEquals(target, item))
+        {
+            var movingCorners = item.ResolveTransformedCorners(nextX, nextY);
+            var targetCorners = target.ResolveTransformedCorners();
+            var closestSquared = double.PositiveInfinity;
+            var correctionX = 0d;
+            var correctionY = 0d;
+            foreach (var moving in movingCorners)
+            foreach (var fixedCorner in targetCorners)
+            {
+                var dx = fixedCorner.X - moving.X;
+                var dy = fixedCorner.Y - moving.Y;
+                var distanceSquared = (dx * dx + dy * dy) * screenScale * screenScale;
+                if (distanceSquared < closestSquared)
+                {
+                    closestSquared = distanceSquared;
+                    correctionX = dx;
+                    correctionY = dy;
+                }
+            }
+
+            if (closestSquared <= 100)
+            {
+                nextX += correctionX;
+                nextY += correctionY;
+                snappedToTarget = true;
+            }
+        }
+
+        if (Math.Abs(nextX - originX) < 0.000001 && Math.Abs(nextY - originY) < 0.000001)
+        {
+            if (snappedToTarget) SetSnapToDirectionPiece(item);
+            return false;
+        }
+
+        item.OverlayOffsetX = nextX;
+        item.OverlayOffsetY = nextY;
+        _roomImageMoveUndoStack.Push(new RoomImageMoveUndoEntry(item.Entry, originX, originY, nextX, nextY));
+        if (snappedToTarget) SetSnapToDirectionPiece(item);
+        return true;
+    }
+
+    public bool UndoLastDirectionPieceMove()
+    {
+        if (!_roomImageMoveUndoStack.TryPop(out var entry)) return false;
+        var item = RoomImageSlots.FirstOrDefault(slot => ReferenceEquals(slot.Entry, entry.Entry));
+        if (item is null) return false;
+        SelectedDirectionPiece = IsCompositionPiece(item) ? item : null;
+        item.OverlayOffsetX = entry.PreviousX;
+        item.OverlayOffsetY = entry.PreviousY;
+        return true;
+    }
+
+    public IReadOnlyList<RoomDesignerImageSlotViewModel> CurrentDirectionPieces
+    {
+        get
+        {
+            var selectedBase = SelectedDirectionSlot;
+            if (selectedBase is null) return Array.Empty<RoomDesignerImageSlotViewModel>();
+            return RoomImageSlots
+                .Where(slot => slot.Entry.Slot == selectedBase.Entry.Slot && !ReferenceEquals(slot, selectedBase))
+                .OrderByDescending(slot => Room.Images.IndexOf(slot.Entry))
+                .ToList();
+        }
+    }
 
     public IReadOnlyList<RuntimeRoomImageDisplayMode> DisplayModeOptions { get; } =
     [
@@ -149,8 +271,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         RuntimeRoomImageDisplayMode.Overlay
     ];
 
-    public IEnumerable<RoomDesignerImageSlotViewModel> DirectionSlots => RoomImageSlots.Where(static slot =>
-        slot.Entry.Slot is RoomImageSlot.North
+    public IEnumerable<RoomDesignerImageSlotViewModel> DirectionSlots => RoomImageSlots
+        .Where(static slot => slot.Entry.Slot is RoomImageSlot.North
             or RoomImageSlot.NorthEast
             or RoomImageSlot.East
             or RoomImageSlot.SouthEast
@@ -159,7 +281,9 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             or RoomImageSlot.West
             or RoomImageSlot.NorthWest
             or RoomImageSlot.Up
-            or RoomImageSlot.Down);
+            or RoomImageSlot.Down)
+        .GroupBy(static slot => slot.Entry.Slot)
+        .Select(static group => group.First());
 
     public RoomDesignerImageSlotViewModel? SelectedDirectionSlot
     {
@@ -176,6 +300,10 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(SelectedDirectionThumbnailSource));
             OnPropertyChanged(nameof(ShowNoDirectionImagePlaceholder));
             OnPropertyChanged(nameof(SelectedDirectionHiddenIndicatorText));
+            OnPropertyChanged(nameof(CurrentDirectionPieces));
+            SelectedDirectionPiece = CurrentDirectionPieces.FirstOrDefault();
+            SetSnapToDirectionPiece(null);
+            RaiseDirectionPieceCommandStates();
             RaisePreviewPropertiesChanged();
         }
     }
@@ -324,11 +452,16 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
     public object? OverlayPreviewBaseImageSource => DefaultSlot?.ThumbnailSource;
 
-    public IEnumerable<RoomDesignerImageSlotViewModel> OverlayPreviewSlots => DirectionSlots.Where(slot =>
-        slot.IsPreviewVisible
-        && slot.HasConfiguredImage)
-        .OrderBy(slot => slot.OverlayRenderOrder)
-        .ThenBy(slot => slot.Entry.Slot.ToString(), StringComparer.OrdinalIgnoreCase);
+    public IEnumerable<RoomDesignerImageSlotViewModel> OverlayPreviewSlots => RoomImageSlots
+        .Where(slot => slot.Entry.Slot != RoomImageSlot.Default
+            && FindSlot(slot.Entry.Slot)?.IsPreviewVisible == true
+            && slot.HasConfiguredImage)
+        .OrderBy(slot => FindSlot(slot.Entry.Slot)?.OverlayRenderOrder ?? slot.OverlayRenderOrder)
+        .ThenBy(slot => slot.Entry.Slot);
+
+    public IEnumerable<RoomDesignerImageSlotViewModel> IndependentPreviewSlots => SelectedDirectionSlot is { IsPreviewVisible: true } selected
+        ? RoomImageSlots.Where(slot => slot.Entry.Slot == selected.Entry.Slot && slot.HasConfiguredImage)
+        : Enumerable.Empty<RoomDesignerImageSlotViewModel>();
 
     public object? OverlayPreviewDirectionalImageSource => SelectedDirectionSlot is { IsPreviewVisible: true }
         ? SelectedDirectionSlot.VariantThumbnailSource
@@ -355,7 +488,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
     public bool ShowNoPreviewImagePlaceholder => IsOverlayMode
         ? OverlayPreviewBaseImageSource is null && !OverlayPreviewSlots.Any(slot => slot.VariantThumbnailSource is not null)
-        : IndependentPreviewImageSource is null;
+        : !IndependentPreviewSlots.Any(slot => slot.VariantThumbnailSource is not null);
 
     public IReadOnlyList<RoomDesignerPreviewObjectViewModel> RenderableRoomChildObjects =>
         RoomChildObjects.Where(static item => item.IsRenderable).ToList();
@@ -570,10 +703,11 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
     public void BuildImageSlots()
     {
+        SetSnapToDirectionPiece(null);
         RoomImageSlots.Clear();
         foreach (var entry in Room.Images.OrderBy(static i => i.Slot))
         {
-            RoomImageSlots.Add(new RoomDesignerImageSlotViewModel(entry, OnSlotEdited, _projectFilePathAccessor, preferredSourceBucket: "rooms", runtimeExportDirectoryAccessor: _runtimeExportDirectoryAccessor));
+            RoomImageSlots.Add(CreateImageSlotViewModel(entry));
         }
 
         OnPropertyChanged(nameof(DefaultSlot));
@@ -595,6 +729,133 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsOverlayMode));
         OnPropertyChanged(nameof(IsIndependentMode));
         RaisePreviewPropertiesChanged();
+        OnPropertyChanged(nameof(CurrentDirectionPieces));
+        SelectedDirectionPiece = CurrentDirectionPieces.FirstOrDefault();
+    }
+
+    private void AddDirectionPieces()
+    {
+        if (SelectedDirectionSlot is not { } selectedBase) return;
+
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = $"Add images to {selectedBase.SlotLabel}",
+            Filter = "Image files|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp;*.tif;*.tiff|All files|*.*",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+        if (picker.ShowDialog() != true) return;
+
+        foreach (var path in picker.FileNames)
+        {
+            var entry = new RoomImageEntry
+            {
+                Slot = selectedBase.Entry.Slot,
+                OverlayRenderOrder = selectedBase.Entry.OverlayRenderOrder,
+                Image = new RoomImageVariant { FullImagePath = path }
+            };
+            var lastInGroup = Room.Images.FindLastIndex(image => image.Slot == entry.Slot);
+            Room.Images.Insert(lastInGroup >= 0 ? lastInGroup + 1 : Room.Images.Count, entry);
+            RoomImageSlots.Add(CreateImageSlotViewModel(entry));
+        }
+
+        OrderRoomImageSlotViewModels();
+        SelectedDirectionPiece = CurrentDirectionPieces.LastOrDefault();
+        OnPropertyChanged(nameof(CurrentDirectionPieces));
+        OnSlotEdited();
+    }
+
+    private void DuplicateSelectedDirectionPiece()
+    {
+        if (SelectedDirectionPiece is not { } selected) return;
+        var source = selected.Entry;
+        var duplicate = new RoomImageEntry
+        {
+            Slot = source.Slot,
+            OverlayRenderOrder = FindSlot(source.Slot)?.Entry.OverlayRenderOrder ?? source.OverlayRenderOrder,
+            OverlayOffsetX = source.OverlayOffsetX,
+            OverlayOffsetY = source.OverlayOffsetY,
+            OverlayRotationDegrees = source.OverlayRotationDegrees,
+            Image = new RoomImageVariant
+            {
+                FullImagePath = source.Image.FullImagePath,
+                GrayMapImagePath = source.Image.GrayMapImagePath,
+                NormalMapImagePath = source.Image.NormalMapImagePath
+            }
+        };
+        var lastInGroup = Room.Images.FindLastIndex(image => image.Slot == duplicate.Slot);
+        Room.Images.Insert(lastInGroup + 1, duplicate);
+        RoomImageSlots.Add(CreateImageSlotViewModel(duplicate));
+        OrderRoomImageSlotViewModels();
+        OnPropertyChanged(nameof(CurrentDirectionPieces));
+        SelectedDirectionPiece = RoomImageSlots.First(slot => ReferenceEquals(slot.Entry, duplicate));
+        OnSlotEdited();
+    }
+
+    private void RemoveSelectedDirectionPiece()
+    {
+        if (SelectedDirectionPiece is not { } selected) return;
+        Room.Images.Remove(selected.Entry);
+        RoomImageSlots.Remove(selected);
+        if (ReferenceEquals(SnapToDirectionPiece, selected)) SetSnapToDirectionPiece(null);
+        SelectedDirectionPiece = CurrentDirectionPieces.FirstOrDefault();
+        OnPropertyChanged(nameof(CurrentDirectionPieces));
+        OnSlotEdited();
+    }
+
+    private bool CanMoveSelectedDirectionPieceUp() => CanMoveSelectedDirectionPiece(-1);
+    private bool CanMoveSelectedDirectionPieceDown() => CanMoveSelectedDirectionPiece(1);
+    private void MoveSelectedDirectionPieceUp() => MoveSelectedDirectionPiece(-1);
+    private void MoveSelectedDirectionPieceDown() => MoveSelectedDirectionPiece(1);
+
+    private bool CanMoveSelectedDirectionPiece(int delta)
+    {
+        if (SelectedDirectionPiece is null) return false;
+        var pieces = CurrentDirectionPieces.ToList();
+        var index = pieces.IndexOf(SelectedDirectionPiece);
+        return index + delta >= 0 && index + delta < pieces.Count;
+    }
+
+    private void MoveSelectedDirectionPiece(int delta)
+    {
+        if (SelectedDirectionPiece is null) return;
+        var pieces = CurrentDirectionPieces.ToList();
+        var current = pieces.IndexOf(SelectedDirectionPiece);
+        var target = current + delta;
+        if (current < 0 || target < 0 || target >= pieces.Count) return;
+
+        var other = pieces[target];
+        var currentImageIndex = Room.Images.IndexOf(SelectedDirectionPiece.Entry);
+        var otherImageIndex = Room.Images.IndexOf(other.Entry);
+        (Room.Images[currentImageIndex], Room.Images[otherImageIndex]) = (Room.Images[otherImageIndex], Room.Images[currentImageIndex]);
+        OrderRoomImageSlotViewModels();
+        OnPropertyChanged(nameof(CurrentDirectionPieces));
+        OnSlotEdited();
+    }
+
+    private RoomDesignerImageSlotViewModel CreateImageSlotViewModel(RoomImageEntry entry) =>
+        new(entry, OnSlotEdited, _projectFilePathAccessor, preferredSourceBucket: "rooms", runtimeExportDirectoryAccessor: _runtimeExportDirectoryAccessor,
+            roomWidthPixels: Room.RoomImageCanvasWidth, roomHeightPixels: Room.RoomImageCanvasHeight,
+            isAdditionalCompositionPiece: !ReferenceEquals(Room.Images.FirstOrDefault(image => image.Slot == entry.Slot), entry));
+
+    private void OrderRoomImageSlotViewModels()
+    {
+        var ordered = RoomImageSlots.OrderBy(static slot => slot.Entry.Slot)
+            .ThenBy(slot => Room.Images.IndexOf(slot.Entry))
+            .ToList();
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            var currentIndex = RoomImageSlots.IndexOf(ordered[index]);
+            if (currentIndex != index) RoomImageSlots.Move(currentIndex, index);
+        }
+    }
+
+    private void RaiseDirectionPieceCommandStates()
+    {
+        (DuplicateDirectionPieceCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (RemoveDirectionPieceCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (MoveDirectionPieceUpCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (MoveDirectionPieceDownCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     public void BuildRoomChildObjects()
@@ -912,13 +1173,24 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             var previewObject = parent.IsRoomInstance && isStructuralPart
                 ? CreateLinkedStructuralPartPreview(parent, child, effectiveParent, effectiveChild)
                 : child;
+            var structuralPlacement = isStructuralPart && !parent.IsRoomInstance
+                ? ResolveStructuralPartPreviewPlacement(parent, effectiveParent, effectiveChild)
+                : (StructuralPartPreviewPlacement?)null;
             if (parent.IsRoomInstance && isStructuralPart)
             {
                 _derivedStructuralPartOrders[previewObject.ObjectId] =
                     (parent.ObjectId, effectiveChild.StructuralPartRelativeRenderOrder);
             }
 
-            var preview = new RoomDesignerPreviewObjectViewModel(previewObject, OnRoomChildObjectEdited, _projectFilePathAccessor, _definitionResolver, _runtimeExportDirectoryAccessor)
+            var preview = new RoomDesignerPreviewObjectViewModel(
+                previewObject,
+                OnRoomChildObjectEdited,
+                _projectFilePathAccessor,
+                _definitionResolver,
+                _runtimeExportDirectoryAccessor,
+                structuralPlacement?.X,
+                structuralPlacement?.Y,
+                structuralPlacement?.RotationDegrees)
             {
                 // Structural children use their definition-owned rank relative to the
                 // parent's draw order; ordinary contained objects retain room ordering.
@@ -939,29 +1211,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
     private static GameObject CreateLinkedStructuralPartPreview(GameObject parent, GameObject child, GameObject effectiveParent, GameObject effectiveChild)
     {
-        var placement = effectiveChild.Placement ?? new StructuralPartPlacement();
-        var offsetX = placement.Mode == StructuralPartPlacementKind.ParentRelative
-            ? placement.ParentRelativeOffsetX.GetValueOrDefault()
-            : placement.RoomCoordinateX.GetValueOrDefault();
-        var offsetY = placement.Mode == StructuralPartPlacementKind.ParentRelative
-            ? placement.ParentRelativeOffsetY.GetValueOrDefault()
-            : placement.RoomCoordinateY.GetValueOrDefault();
-        if (placement.Mode == StructuralPartPlacementKind.ParentRelative)
-        {
-            var parentScale = effectiveParent.ResolveImageScale(null);
-            if (double.IsFinite(parentScale) && parentScale > 0)
-            {
-                offsetX *= parentScale;
-                offsetY *= parentScale;
-            }
-        }
-        var radians = parent.ImageRotationDegrees * Math.PI / 180d;
-        var roomOffsetX = placement.Mode == StructuralPartPlacementKind.ParentRelative
-            ? (offsetX * Math.Cos(radians)) - (offsetY * Math.Sin(radians))
-            : offsetX - parent.PositionX;
-        var roomOffsetY = placement.Mode == StructuralPartPlacementKind.ParentRelative
-            ? (offsetX * Math.Sin(radians)) + (offsetY * Math.Cos(radians))
-            : offsetY - parent.PositionY;
+        var authoredPlacement = effectiveChild.Placement ?? new StructuralPartPlacement();
+        var resolvedPlacement = ResolveStructuralPartPreviewPlacement(parent, effectiveParent, effectiveChild);
 
         return new GameObject
         {
@@ -971,18 +1222,48 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             IsPartOfParent = true,
             Placement = new StructuralPartPlacement
             {
-                Mode = placement.Mode,
-                ParentRelativeOffsetX = placement.ParentRelativeOffsetX,
-                ParentRelativeOffsetY = placement.ParentRelativeOffsetY,
-                RoomCoordinateX = placement.RoomCoordinateX,
-                RoomCoordinateY = placement.RoomCoordinateY
+                Mode = authoredPlacement.Mode,
+                ParentRelativeOffsetX = authoredPlacement.ParentRelativeOffsetX,
+                ParentRelativeOffsetY = authoredPlacement.ParentRelativeOffsetY,
+                RoomCoordinateX = authoredPlacement.RoomCoordinateX,
+                RoomCoordinateY = authoredPlacement.RoomCoordinateY
             },
-            PositionX = parent.PositionX + roomOffsetX,
-            PositionY = parent.PositionY + roomOffsetY,
-            ImageRotationDegrees = placement.Mode == StructuralPartPlacementKind.ParentRelative
-                ? parent.ImageRotationDegrees + effectiveChild.ImageRotationDegrees
-                : effectiveChild.ImageRotationDegrees
+            PositionX = resolvedPlacement.X,
+            PositionY = resolvedPlacement.Y,
+            ImageRotationDegrees = resolvedPlacement.RotationDegrees
         };
+    }
+
+    private static StructuralPartPreviewPlacement ResolveStructuralPartPreviewPlacement(
+        GameObject parent,
+        GameObject effectiveParent,
+        GameObject effectiveChild)
+    {
+        var placement = effectiveChild.Placement ?? new StructuralPartPlacement();
+        if (placement.Mode != StructuralPartPlacementKind.ParentRelative)
+        {
+            return new StructuralPartPreviewPlacement(
+                placement.RoomCoordinateX ?? effectiveChild.PositionX,
+                placement.RoomCoordinateY ?? effectiveChild.PositionY,
+                effectiveChild.ImageRotationDegrees);
+        }
+
+        var offsetX = placement.ParentRelativeOffsetX.GetValueOrDefault();
+        var offsetY = placement.ParentRelativeOffsetY.GetValueOrDefault();
+        var parentScale = effectiveParent.ResolveImageScale(null);
+        if (double.IsFinite(parentScale) && parentScale > 0)
+        {
+            offsetX *= parentScale;
+            offsetY *= parentScale;
+        }
+
+        var radians = parent.ImageRotationDegrees * Math.PI / 180d;
+        var roomOffsetX = (offsetX * Math.Cos(radians)) - (offsetY * Math.Sin(radians));
+        var roomOffsetY = (offsetX * Math.Sin(radians)) + (offsetY * Math.Cos(radians));
+        return new StructuralPartPreviewPlacement(
+            parent.PositionX + roomOffsetX,
+            parent.PositionY + roomOffsetY,
+            parent.ImageRotationDegrees + effectiveChild.ImageRotationDegrees);
     }
 
     private static Guid CreateDerivedPreviewId(Guid parentPlacementId, Guid childDefinitionId)
@@ -1053,6 +1334,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         _onEdited?.Invoke();
         OnPropertyChanged(nameof(OverlaySlots));
         OnPropertyChanged(nameof(OverlayPreviewSlots));
+        OnPropertyChanged(nameof(IndependentPreviewSlots));
         OnPropertyChanged(nameof(SelectedDirectionThumbnailSource));
         OnPropertyChanged(nameof(ShowNoDirectionImagePlaceholder));
         OnPropertyChanged(nameof(SelectedDirectionHiddenIndicatorText));
@@ -1110,7 +1392,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         double nextX,
         double nextY)
     {
-        if (selected is null)
+        if (selected is null || selected.GameObject.IsPartOfParent)
         {
             return false;
         }

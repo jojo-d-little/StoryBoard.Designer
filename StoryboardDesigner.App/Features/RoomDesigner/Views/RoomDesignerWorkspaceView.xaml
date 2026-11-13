@@ -116,6 +116,13 @@
                                                         Content="Edit"
                                                         Command="{Binding DataContext.EditRoomImageSlotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding SelectedDirectionSlot}" />
+                                                <Button Margin="5,0,0,0"
+                                                        Padding="8,4"
+                                                        VerticalAlignment="Center"
+                                                        Content="Snap to Base"
+                                                        ToolTip="Use this direction's base image as the snap target."
+                                                        Command="{Binding SetSnapToDirectionPieceCommand}"
+                                                        CommandParameter="{Binding SelectedDirectionSlot}" />
                                             </StackPanel>
 
                                             <WrapPanel Grid.Column="7"
@@ -166,6 +173,8 @@
                                                 CornerRadius="6"
                                                 Background="#F9FAFB"
                                                 Padding="8">
+                                            <TabControl>
+                                                <TabItem Header="Room Objects">
                                             <Grid>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
@@ -452,6 +461,101 @@
                                                 </Border>
 
                                             </Grid>
+                                                </TabItem>
+                                                <TabItem Header="Direction Pieces">
+                                                    <Grid Margin="4">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="*" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <WrapPanel Grid.Row="0" Margin="0,0,0,6">
+                                                            <Button Content="Add Images…" Padding="8,3" Margin="0,0,5,0"
+                                                                    Command="{Binding AddDirectionPiecesCommand}" />
+                                                            <Button Content="Duplicate" Padding="8,3" Margin="0,0,5,0"
+                                                                    Command="{Binding DuplicateDirectionPieceCommand}" />
+                                                            <Button Content="Remove" Padding="8,3"
+                                                                    Command="{Binding RemoveDirectionPieceCommand}" />
+                                                        </WrapPanel>
+                                                        <ListBox Grid.Row="1" ItemsSource="{Binding CurrentDirectionPieces}"
+                                                                 SelectedItem="{Binding SelectedDirectionPiece, Mode=TwoWay}"
+                                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                            <ListBox.ItemContainerStyle>
+                                                                <Style TargetType="ListBoxItem">
+                                                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                                </Style>
+                                                            </ListBox.ItemContainerStyle>
+                                                            <ListBox.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid Margin="2">
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="*" />
+                                                                            <ColumnDefinition Width="Auto" />
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Grid.Column="0" VerticalAlignment="Center"
+                                                                                   Text="{Binding FullImagePath}" TextTrimming="CharacterEllipsis"
+                                                                                   ToolTip="{Binding FullImagePath}" />
+                                                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                                            <Button Content="↑" Width="26" Margin="2,0"
+                                                                                    ToolTip="Move forward in this direction"
+                                                                                    Command="{Binding DataContext.MoveDirectionPieceUpCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                                                                            <Button Content="↓" Width="26" Margin="2,0"
+                                                                                    ToolTip="Move backward in this direction"
+                                                                                    Command="{Binding DataContext.MoveDirectionPieceDownCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" />
+                                                                            <Button Content="Target" Padding="4,1" Margin="2,0"
+                                                                                    ToolTip="Use this piece as the corner-snap target"
+                                                                                    Command="{Binding DataContext.SetSnapToDirectionPieceCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                                                    CommandParameter="{Binding}">
+                                                                                <Button.Style>
+                                                                                    <Style TargetType="Button">
+                                                                                        <Style.Triggers>
+                                                                                            <DataTrigger Binding="{Binding IsSnapTarget}" Value="True">
+                                                                                                <Setter Property="Content" Value="Target ✓" />
+                                                                                                <Setter Property="Background" Value="#FEF3C7" />
+                                                                                                <Setter Property="BorderBrush" Value="#D97706" />
+                                                                                            </DataTrigger>
+                                                                                        </Style.Triggers>
+                                                                                    </Style>
+                                                                                </Button.Style>
+                                                                            </Button>
+                                                                            <Button Content="Edit" Padding="6,1" Margin="2,0"
+                                                                                    Command="{Binding DataContext.EditRoomImageSlotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}" />
+                                                                        </StackPanel>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ListBox.ItemTemplate>
+                                                        </ListBox>
+                                                        <Grid Grid.Row="2" Margin="0,8,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
+                                                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" FontWeight="SemiBold" Text="Selected Piece" />
+                                                            <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,6,6,0" VerticalAlignment="Center" Text="X" />
+                                                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,6,0,0"
+                                                                     Text="{Binding SelectedDirectionPiece.OverlayOffsetX, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal">
+                                                                <Button Content="−" Tag="X:-1" Margin="4,6,0,0" Click="NudgeDirectionPiece_OnClick" />
+                                                                <Button Content="+" Tag="X:+1" Margin="3,6,0,0" Click="NudgeDirectionPiece_OnClick" />
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,6,6,0" VerticalAlignment="Center" Text="Y" />
+                                                            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,6,0,0"
+                                                                     Text="{Binding SelectedDirectionPiece.OverlayOffsetY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                            <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
+                                                                <Button Content="−" Tag="Y:-1" Margin="4,6,0,0" Click="NudgeDirectionPiece_OnClick" />
+                                                                <Button Content="+" Tag="Y:+1" Margin="3,6,0,0" Click="NudgeDirectionPiece_OnClick" />
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Grid>
+                                                </TabItem>
+                                            </TabControl>
                                         </Border>
                                     </Grid>
                                 </Grid>
