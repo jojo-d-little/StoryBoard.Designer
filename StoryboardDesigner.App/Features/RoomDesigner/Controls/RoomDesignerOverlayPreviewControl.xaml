@@ -77,7 +77,7 @@
                                         <Image Source="{Binding VariantThumbnailSource}"
                                                Width="{Binding NativePixelWidth}"
                                                Height="{Binding NativePixelHeight}"
-                                               Stretch="None"
+                                               Stretch="Fill"
                                                HorizontalAlignment="Left"
                                                VerticalAlignment="Top" />
                                         <Rectangle IsHitTestVisible="False" Stroke="#2563EB" StrokeThickness="2">
@@ -148,7 +148,7 @@
                                     <Image Source="{Binding VariantThumbnailSource}"
                                            Width="{Binding NativePixelWidth}"
                                            Height="{Binding NativePixelHeight}"
-                                           Stretch="None"
+                                           Stretch="Fill"
                                            HorizontalAlignment="Left"
                                            VerticalAlignment="Top" />
                                     <Rectangle IsHitTestVisible="False" Stroke="#2563EB" StrokeThickness="2">

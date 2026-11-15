@@ -5,6 +5,7 @@ using StoryboardDesigner.App.Validation.Rules.Objects;
 using StoryboardDesigner.App.Views;
 using StoryboardDesigner.App.ViewModels;
 using Storyboard.Shared.DesignerContracts;
+using Storyboard.Shared.RuntimeContracts.Dtos;
 using Storyboard.Shared.RuntimeContracts.Enums;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -164,11 +165,11 @@ public sealed class ParticleEffectAuthoringPersistenceTests
 
         var categories = catalog.GetRecipes().GroupBy(static recipe => recipe.Category)
             .ToDictionary(static group => group.Key, static group => group.Count(), StringComparer.Ordinal);
-        Assert.Equal(17, categories["PointParticleEffect"]);
+        Assert.Equal(19, categories["PointParticleEffect"]);
         Assert.Equal(11, categories["AtmosphericParticleEffect"]);
         Assert.Equal(2, categories["AtmosphericOverlayEffect"]);
         Assert.Equal(4, categories["StainEffect"]);
-        Assert.Equal(21, catalog.GetRecipes(ParticleEffectAuthoringContext.ObjectAttachment).Count);
+        Assert.Equal(23, catalog.GetRecipes(ParticleEffectAuthoringContext.ObjectAttachment).Count);
         Assert.Equal(13, catalog.GetRecipes(ParticleEffectAuthoringContext.Environmental).Count);
         Assert.All(catalog.GetRecipes(ParticleEffectAuthoringContext.ObjectAttachment), recipe =>
             Assert.Contains(recipe.RenderingMode, new[] { "point", "stain" }));
@@ -186,12 +187,362 @@ public sealed class ParticleEffectAuthoringPersistenceTests
             recipe.RenderingMode));
         Assert.Contains(catalog.GetRecipes(), recipe => recipe.EffectKey == "particle.campfire" && recipe.Category == "PointParticleEffect");
         Assert.Contains(catalog.GetRecipes(), recipe => recipe.EffectKey == "particle.rain" && recipe.Category == "AtmosphericParticleEffect");
+        Assert.Contains(catalog.GetRecipes(ParticleEffectAuthoringContext.ObjectAttachment), recipe => recipe.EffectKey == "particle.water-fountain");
+        Assert.Contains(catalog.GetRecipes(ParticleEffectAuthoringContext.ObjectAttachment), recipe => recipe.EffectKey == "particle.electrical-arcing");
+        Assert.DoesNotContain(catalog.GetRecipes(ParticleEffectAuthoringContext.Environmental), recipe => recipe.EffectKey is "particle.water-fountain" or "particle.electrical-arcing");
+        var sharedDirectionalControls = new[]
+        {
+            "EmissionRateMultiplier", "LifetimeMultiplier", "SizeMultiplier", "SpawnRadiusMultiplier",
+            "Colors", "DirectionDegrees", "EmissionTimingJitterPercent"
+        };
+        var expectedControlsByEffect = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["particle.water-fountain"] = [.. sharedDirectionalControls, "AccelerationXPxPerSecond2", "AccelerationYPxPerSecond2"],
+            ["particle.electrical-arcing"] = sharedDirectionalControls
+        };
+        foreach (var (key, expectedControls) in expectedControlsByEffect)
+        {
+            var controls = catalog.GetControls(key);
+            Assert.Equal(expectedControls.OrderBy(name => name, StringComparer.Ordinal),
+                controls.Select(control => control.Name).OrderBy(name => name, StringComparer.Ordinal));
+            Assert.Equal(key == "particle.water-fountain" ? 9 : 7, controls.Count);
+            Assert.Contains(controls, control => control.Name == "DirectionDegrees" && control.Kind == "number");
+            Assert.Contains(controls, control => control.Name == "EmissionTimingJitterPercent" && control.Kind == "number");
+            Assert.Contains(controls, control => control.Name == "Colors" && control.Kind == "colorPair");
+        }
 
         var effectsCatalog = new PresentationEffectsCatalogService();
         Assert.Equal("appearance.selection.outline.cyan", effectsCatalog.GetDefaultSelectionOutlineEffectKey());
         Assert.Equal("appearance.selection.outline.amber", effectsCatalog.GetDefaultSecondarySelectionOutlineEffectKey());
         Assert.DoesNotContain("particle.campfire", effectsCatalog.GetObjectCueEligibleEffectKeys());
         Assert.DoesNotContain("particle.rain", effectsCatalog.GetObjectCueEligibleEffectKeys());
+    }
+
+    [Fact]
+    public void DirectionalParticleRecipes_AuthorPersistExportAndReimportGenericSettings()
+    {
+        Exception? failure = null;
+        StaTestThreadRunner.StartAndWait(new Thread(() =>
+        {
+            try
+            {
+                var catalog = new ParticleEffectAuthoringCatalogService();
+                foreach (var key in new[] { "particle.water-fountain", "particle.electrical-arcing" })
+                {
+                    var preview = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment { EffectKey = key });
+                    var previewPanel = (StackPanel)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("ControlsPanel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(preview)!;
+                    var labels = previewPanel.Children.OfType<Grid>().Select(row => row.Children.OfType<TextBlock>().Single().Text).ToList();
+                    foreach (var control in catalog.GetControls(key))
+                    {
+                        if (control.Kind == "colorPair")
+                        {
+                            Assert.Contains(ParticleEffectAuthoringHelpText.GetColorRoleDisplayLabel(control, primary: true), labels);
+                            Assert.Contains(ParticleEffectAuthoringHelpText.GetColorRoleDisplayLabel(control, primary: false), labels);
+                        }
+                        else
+                        {
+                            Assert.Contains(ParticleEffectAuthoringHelpText.GetDisplayLabel(control), labels);
+                        }
+                    }
+                    var previewRecipes = (ComboBox)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("RecipeComboBox", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(preview)!;
+                    Assert.Contains(((IEnumerable<ParticleEffectRecipeOption>)previewRecipes.ItemsSource), recipe => recipe.EffectKey == key);
+                    preview.Close();
+                }
+
+                var bindingId = Guid.Parse("b2000000-0000-4000-8000-000000000001");
+                var attachmentDialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment { EffectKey = "particle.water-fountain" });
+                attachmentDialog.Loaded += (_, _) =>
+                {
+                    var inputs = (Dictionary<string, TextBox>)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("_controlInputs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(attachmentDialog)!;
+                    inputs["DirectionDegrees"].Text = "90";
+                    inputs["AccelerationXPxPerSecond2"].Text = "18.5";
+                    inputs["AccelerationYPxPerSecond2"].Text = "-6.25";
+                    inputs["EmissionRateMultiplier"].Text = "0.85";
+                    inputs["SizeMultiplier"].Text = "1.2";
+                    inputs["SpawnRadiusMultiplier"].Text = "0.5";
+                    inputs["Colors.Primary"].Text = "#1599CC";
+                    inputs["Colors.Secondary"].Text = "#DDAA33";
+                    var bindings = (Dictionary<string, ProjectGamePropertySourceReferenceDto?>)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("_bindings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(attachmentDialog)!;
+                    bindings["LifetimeMultiplier"] = new ProjectGamePropertySourceReferenceDto { OwnerId = bindingId, PropertyName = "FountainLifetime" };
+                    bindings["SpawnRadiusMultiplier"] = new ProjectGamePropertySourceReferenceDto { OwnerId = bindingId, PropertyName = "FountainRadius" };
+                    bindings["EmissionTimingJitterPercent"] = new ProjectGamePropertySourceReferenceDto
+                    {
+                        OwnerId = bindingId,
+                        PropertyName = "FountainJitter"
+                    };
+                    bindings["Colors.Primary"] = new ProjectGamePropertySourceReferenceDto { OwnerId = bindingId, PropertyName = "FountainPrimary" };
+                    bindings["Colors.Secondary"] = new ProjectGamePropertySourceReferenceDto { OwnerId = bindingId, PropertyName = "FountainSecondary" };
+                    typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(attachmentDialog, [attachmentDialog, new RoutedEventArgs()]);
+                };
+                Assert.True(attachmentDialog.ShowDialog());
+                var authored = Assert.IsType<ParticleEffectAttachment>(attachmentDialog.ParticleEffect);
+                Assert.Equal("particle.water-fountain", authored.EffectKey);
+                Assert.Equal(90d, ReadNumber(authored.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Value));
+                Assert.Null(authored.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Binding);
+                var authoredJitter = authored.Settings.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent");
+                Assert.Null(authoredJitter.Value);
+                Assert.Equal(bindingId, authoredJitter.Binding!.OwnerId);
+                Assert.Equal("FountainJitter", authoredJitter.Binding.PropertyName);
+                Assert.Equal(0.85d, ReadNumber(authored.Settings.Single(setting => setting.ControlKey == "EmissionRateMultiplier").Value));
+                Assert.Equal(bindingId, authored.Settings.Single(setting => setting.ControlKey == "LifetimeMultiplier").Binding!.OwnerId);
+                Assert.Equal("FountainLifetime", authored.Settings.Single(setting => setting.ControlKey == "LifetimeMultiplier").Binding!.PropertyName);
+                Assert.Equal(1.2d, ReadNumber(authored.Settings.Single(setting => setting.ControlKey == "SizeMultiplier").Value));
+                Assert.Equal(0.5d, ReadNumber(authored.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Value));
+                Assert.Equal("FountainRadius", authored.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Binding!.PropertyName);
+                Assert.Equal("#1599CC", ReadText(authored.Settings.Single(setting => setting.ControlKey == "Colors.Primary").Value));
+                Assert.Equal("FountainPrimary", authored.Settings.Single(setting => setting.ControlKey == "Colors.Primary").Binding!.PropertyName);
+                Assert.Equal("#DDAA33", ReadText(authored.Settings.Single(setting => setting.ControlKey == "Colors.Secondary").Value));
+                Assert.Equal("FountainSecondary", authored.Settings.Single(setting => setting.ControlKey == "Colors.Secondary").Binding!.PropertyName);
+
+                ParticleEffectAttachment AuthorAcceleration(string xValue, string? yValue,
+                    ProjectGamePropertySourceReferenceDto? xBinding = null,
+                    ProjectGamePropertySourceReferenceDto? yBinding = null)
+                {
+                    var dialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment { EffectKey = "particle.water-fountain" });
+                    dialog.Loaded += (_, _) =>
+                    {
+                        var inputs = (Dictionary<string, TextBox>)typeof(ParticleEffectObjectAuthoringDialog)
+                            .GetField("_controlInputs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dialog)!;
+                        inputs["AccelerationXPxPerSecond2"].Text = xValue;
+                        if (yValue is not null) inputs["AccelerationYPxPerSecond2"].Text = yValue;
+                        var bindings = (Dictionary<string, ProjectGamePropertySourceReferenceDto?>)typeof(ParticleEffectObjectAuthoringDialog)
+                            .GetField("_bindings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(dialog)!;
+                        bindings["AccelerationXPxPerSecond2"] = xBinding;
+                        bindings["AccelerationYPxPerSecond2"] = yBinding;
+                        typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                            .Invoke(dialog, [dialog, new RoutedEventArgs()]);
+                    };
+                    Assert.True(dialog.ShowDialog());
+                    return Assert.IsType<ParticleEffectAttachment>(dialog.ParticleEffect);
+                }
+
+                var boundAccelerationId = Guid.Parse("b2000000-0000-4000-8000-000000000010");
+                var zeroAndSparseAcceleration = AuthorAcceleration("0", null);
+                var boundAcceleration = AuthorAcceleration("", "",
+                    new ProjectGamePropertySourceReferenceDto { OwnerId = boundAccelerationId, PropertyName = "FountainAccelerationX" },
+                    new ProjectGamePropertySourceReferenceDto { OwnerId = boundAccelerationId, PropertyName = "FountainAccelerationY" });
+                var signedAccelerationX = authored.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2");
+                var signedAccelerationY = authored.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2");
+                Assert.Equal(18.5d, ReadNumber(signedAccelerationX.Value));
+                Assert.Equal(-6.25d, ReadNumber(signedAccelerationY.Value));
+                Assert.Equal(0d, ReadNumber(zeroAndSparseAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Value));
+                Assert.DoesNotContain(zeroAndSparseAcceleration.Settings, setting => setting.ControlKey == "AccelerationYPxPerSecond2");
+                Assert.Null(boundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Value);
+                Assert.Equal("FountainAccelerationX", boundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Binding!.PropertyName);
+                Assert.Null(boundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Value);
+                Assert.Equal("FountainAccelerationY", boundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Binding!.PropertyName);
+
+                var directionBindingId = Guid.Parse("b2000000-0000-4000-8000-000000000008");
+                var arcingDialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment { EffectKey = "particle.electrical-arcing" });
+                arcingDialog.Loaded += (_, _) =>
+                {
+                    var inputs = (Dictionary<string, TextBox>)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("_controlInputs", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(arcingDialog)!;
+                    inputs["EmissionTimingJitterPercent"].Text = "35";
+                    var bindings = (Dictionary<string, ProjectGamePropertySourceReferenceDto?>)typeof(ParticleEffectObjectAuthoringDialog)
+                        .GetField("_bindings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(arcingDialog)!;
+                    bindings["DirectionDegrees"] = new ProjectGamePropertySourceReferenceDto
+                    {
+                        OwnerId = directionBindingId,
+                        PropertyName = "ArcDirection"
+                    };
+                    typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(arcingDialog, [arcingDialog, new RoutedEventArgs()]);
+                };
+                Assert.True(arcingDialog.ShowDialog());
+                var arcing = Assert.IsType<ParticleEffectAttachment>(arcingDialog.ParticleEffect);
+                Assert.Null(arcing.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Value);
+                Assert.Equal(directionBindingId, arcing.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Binding!.OwnerId);
+                Assert.Equal(35d, ReadNumber(arcing.Settings.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent").Value));
+
+                var omittedDialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment { EffectKey = "particle.water-fountain" });
+                omittedDialog.Loaded += (_, _) => typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(omittedDialog, [omittedDialog, new RoutedEventArgs()]);
+                Assert.True(omittedDialog.ShowDialog());
+                var omitted = Assert.IsType<ParticleEffectAttachment>(omittedDialog.ParticleEffect);
+                Assert.Empty(omitted.Settings);
+
+                var legacyDialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment
+                {
+                    EffectKey = "particle.electrical-sparks",
+                    Settings = [new ParticleEffectControlSettingDto { ControlKey = "EmissionRateMultiplier", Value = 0.75d }]
+                });
+                legacyDialog.Loaded += (_, _) => typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(legacyDialog, [legacyDialog, new RoutedEventArgs()]);
+                Assert.True(legacyDialog.ShowDialog());
+                var legacy = Assert.IsType<ParticleEffectAttachment>(legacyDialog.ParticleEffect);
+                Assert.Equal("particle.electrical-sparks", legacy.EffectKey);
+                Assert.Equal(0.75d, ReadNumber(legacy.Settings.Single(setting => setting.ControlKey == "EmissionRateMultiplier").Value));
+
+                var spatterBindingId = Guid.Parse("b2000000-0000-4000-8000-000000000005");
+                var spatterDialog = new ParticleEffectObjectAuthoringDialog(new ParticleEffectAttachment
+                {
+                    EffectKey = "particle.water-spatter",
+                    Settings = [new ParticleEffectControlSettingDto
+                    {
+                        ControlKey = "SpawnRadiusMultiplier",
+                        Value = 0d,
+                        Binding = new ProjectGamePropertySourceReferenceDto { OwnerId = spatterBindingId, PropertyName = "SpatterRadius" }
+                    }]
+                });
+                spatterDialog.Loaded += (_, _) => typeof(ParticleEffectObjectAuthoringDialog).GetMethod("Save_OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .Invoke(spatterDialog, [spatterDialog, new RoutedEventArgs()]);
+                Assert.True(spatterDialog.ShowDialog());
+                var spatter = Assert.IsType<ParticleEffectAttachment>(spatterDialog.ParticleEffect);
+
+                var tempRoot = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempRoot);
+                try
+                {
+                    var objectId = Guid.Parse("b2000000-0000-4000-8000-000000000002");
+                    var legacyObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000003");
+                    var omittedObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000006");
+                    var spatterObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000007");
+                    var arcingObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000009");
+                    var zeroSparseObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000011");
+                    var boundAccelerationObjectId = Guid.Parse("b2000000-0000-4000-8000-000000000012");
+                    var room = new Room
+                    {
+                        Id = Guid.Parse("b2000000-0000-4000-8000-000000000004"),
+                        Name = "Fountain room",
+                        GameObjects =
+                        [
+                            new GameObject { ObjectId = objectId, Name = "Fountain", ParticleEffect = authored },
+                            new GameObject { ObjectId = zeroSparseObjectId, Name = "Zero X fountain", ParticleEffect = zeroAndSparseAcceleration },
+                            new GameObject { ObjectId = boundAccelerationObjectId, Name = "Bound acceleration fountain", ParticleEffect = boundAcceleration },
+                            new GameObject { ObjectId = arcingObjectId, Name = "Arc", ParticleEffect = arcing },
+                            new GameObject { ObjectId = omittedObjectId, Name = "Default fountain", ParticleEffect = omitted },
+                            new GameObject { ObjectId = legacyObjectId, Name = "Sparks", ParticleEffect = legacy },
+                            new GameObject { ObjectId = spatterObjectId, Name = "Spatter", ParticleEffect = spatter }
+                        ]
+                    };
+                    var project = new ProjectModel
+                    {
+                        Name = "DirectionalParticleAuthoring",
+                        Planets = [new Planet { Name = "World", Countries = [new Country { Name = "Land", Areas = [new Area { Name = "Garden", Rooms = [room] }] }] }]
+                    };
+                    var service = new JsonExportService();
+                    var projectPath = Path.Combine(tempRoot, "DirectionalParticleAuthoring.sbe.json");
+                    service.SaveProjectModel(projectPath, project);
+                    var reopened = Assert.IsType<ProjectModel>(service.TryLoadProjectModel(projectPath));
+                    var reopenedObjects = reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().GameObjects;
+                    var reopenedFountain = reopenedObjects.Single(obj => obj.ObjectId == objectId).ParticleEffect!;
+                    Assert.Equal("particle.water-fountain", reopenedFountain.EffectKey);
+                    Assert.Equal(90d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Value));
+                    Assert.Equal(bindingId, reopenedFountain.Settings.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent").Binding!.OwnerId);
+                    Assert.Equal("FountainJitter", reopenedFountain.Settings.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent").Binding!.PropertyName);
+                    Assert.Equal(0.85d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "EmissionRateMultiplier").Value));
+                    Assert.Equal("FountainLifetime", reopenedFountain.Settings.Single(setting => setting.ControlKey == "LifetimeMultiplier").Binding!.PropertyName);
+                    Assert.Equal(1.2d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "SizeMultiplier").Value));
+                    Assert.Equal(0.5d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Value));
+                    Assert.Equal("FountainRadius", reopenedFountain.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Binding!.PropertyName);
+                    Assert.Equal("#1599CC", ReadText(reopenedFountain.Settings.Single(setting => setting.ControlKey == "Colors.Primary").Value));
+                    Assert.Equal("FountainPrimary", reopenedFountain.Settings.Single(setting => setting.ControlKey == "Colors.Primary").Binding!.PropertyName);
+                    Assert.Equal("#DDAA33", ReadText(reopenedFountain.Settings.Single(setting => setting.ControlKey == "Colors.Secondary").Value));
+                    Assert.Equal("FountainSecondary", reopenedFountain.Settings.Single(setting => setting.ControlKey == "Colors.Secondary").Binding!.PropertyName);
+                    Assert.Equal(18.5d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Value));
+                    Assert.Equal(-6.25d, ReadNumber(reopenedFountain.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Value));
+                    var reopenedZeroSparse = reopenedObjects.Single(obj => obj.ObjectId == zeroSparseObjectId).ParticleEffect!;
+                    Assert.Equal(0d, ReadNumber(reopenedZeroSparse.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Value));
+                    Assert.DoesNotContain(reopenedZeroSparse.Settings, setting => setting.ControlKey == "AccelerationYPxPerSecond2");
+                    var reopenedBoundAcceleration = reopenedObjects.Single(obj => obj.ObjectId == boundAccelerationObjectId).ParticleEffect!;
+                    Assert.Equal(boundAccelerationId, reopenedBoundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Binding!.OwnerId);
+                    Assert.Equal("FountainAccelerationX", reopenedBoundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Binding!.PropertyName);
+                    Assert.Equal(boundAccelerationId, reopenedBoundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Binding!.OwnerId);
+                    Assert.Equal("FountainAccelerationY", reopenedBoundAcceleration.Settings.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Binding!.PropertyName);
+                    var reopenedOmittedFountain = reopenedObjects.Single(obj => obj.ObjectId == omittedObjectId).ParticleEffect!;
+                    Assert.Equal("particle.water-fountain", reopenedOmittedFountain.EffectKey);
+                    Assert.Empty(reopenedOmittedFountain.Settings);
+                    var reopenedArcing = reopenedObjects.Single(obj => obj.ObjectId == arcingObjectId).ParticleEffect!;
+                    Assert.Equal("particle.electrical-arcing", reopenedArcing.EffectKey);
+                    Assert.Equal(directionBindingId, reopenedArcing.Settings.Single(setting => setting.ControlKey == "DirectionDegrees").Binding!.OwnerId);
+                    Assert.Equal(35d, ReadNumber(reopenedArcing.Settings.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent").Value));
+                    Assert.Equal("particle.electrical-sparks", reopenedObjects.Single(obj => obj.ObjectId == legacyObjectId).ParticleEffect!.EffectKey);
+                    Assert.Equal(0.75d, ReadNumber(reopenedObjects.Single(obj => obj.ObjectId == legacyObjectId).ParticleEffect!.Settings.Single().Value));
+                    var reopenedSpatter = reopenedObjects.Single(obj => obj.ObjectId == spatterObjectId).ParticleEffect!;
+                    Assert.Equal("particle.water-spatter", reopenedSpatter.EffectKey);
+                    Assert.Equal(0d, ReadNumber(reopenedSpatter.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Value));
+                    Assert.Equal(spatterBindingId, reopenedSpatter.Settings.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Binding!.OwnerId);
+
+                    var exportPath = service.ExportCleanProjectV1(projectPath, reopened);
+                    var exportRoot = Path.GetDirectoryName(exportPath)!;
+                    var runtimeOptions = JsonExportService.CreateJsonOptions(propertyNameCaseInsensitive: true);
+                    var importedRuntimeProject = Assert.IsType<RuntimeProjectDto>(JsonSerializer.Deserialize<RuntimeProjectDto>(File.ReadAllText(exportPath), runtimeOptions));
+                    Assert.Equal("DirectionalParticleAuthoring", importedRuntimeProject.Name);
+
+                    RuntimeGameObjectDto ImportExportedObject(Guid id) => Assert.IsType<RuntimeGameObjectDto>(
+                        JsonSerializer.Deserialize<RuntimeGameObjectDto>(File.ReadAllText(Path.Combine(exportRoot, "GameObject", id.ToString("D").ToUpperInvariant() + ".runtime.json")), runtimeOptions));
+
+                    // Reimport the exported root and object sidecars using the runtime contracts consumed by hosted projects.
+                    var importedFountainAttachment = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(objectId).ParticleEffect);
+                    Assert.Equal("particle.water-fountain", importedFountainAttachment.EffectKey);
+                    var importedFountainSettings = importedFountainAttachment.Settings!.ToDictionary(setting => setting.ControlKey);
+                    Assert.Equal(new[]
+                    {
+                        "AccelerationXPxPerSecond2", "AccelerationYPxPerSecond2", "Colors.Primary", "Colors.Secondary", "DirectionDegrees", "EmissionRateMultiplier",
+                        "EmissionTimingJitterPercent", "LifetimeMultiplier", "SizeMultiplier", "SpawnRadiusMultiplier"
+                    }, importedFountainSettings.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray());
+                    Assert.Equal(90d, ReadNumber(importedFountainSettings["DirectionDegrees"].Value));
+                    Assert.Equal(0.85d, ReadNumber(importedFountainSettings["EmissionRateMultiplier"].Value));
+                    Assert.Equal("FountainLifetime", importedFountainSettings["LifetimeMultiplier"].Binding!.PropertyName);
+                    Assert.Equal(1.2d, ReadNumber(importedFountainSettings["SizeMultiplier"].Value));
+                    Assert.Equal(0.5d, ReadNumber(importedFountainSettings["SpawnRadiusMultiplier"].Value));
+                    Assert.Equal("FountainRadius", importedFountainSettings["SpawnRadiusMultiplier"].Binding!.PropertyName);
+                    Assert.Null(importedFountainSettings["EmissionTimingJitterPercent"].Value);
+                    Assert.Equal(bindingId, importedFountainSettings["EmissionTimingJitterPercent"].Binding!.OwnerId);
+                    Assert.Equal("#1599CC", ReadText(importedFountainSettings["Colors.Primary"].Value));
+                    Assert.Equal("FountainPrimary", importedFountainSettings["Colors.Primary"].Binding!.PropertyName);
+                    Assert.Equal("#DDAA33", ReadText(importedFountainSettings["Colors.Secondary"].Value));
+                    Assert.Equal("FountainSecondary", importedFountainSettings["Colors.Secondary"].Binding!.PropertyName);
+                    Assert.Equal(18.5d, ReadNumber(importedFountainSettings["AccelerationXPxPerSecond2"].Value));
+                    Assert.Equal(-6.25d, ReadNumber(importedFountainSettings["AccelerationYPxPerSecond2"].Value));
+
+                    var importedZeroSparse = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(zeroSparseObjectId).ParticleEffect);
+                    Assert.Equal("particle.water-fountain", importedZeroSparse.EffectKey);
+                    Assert.Equal(0d, ReadNumber(importedZeroSparse.Settings!.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Value));
+                    Assert.DoesNotContain(importedZeroSparse.Settings!, setting => setting.ControlKey == "AccelerationYPxPerSecond2");
+
+                    var importedBoundAcceleration = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(boundAccelerationObjectId).ParticleEffect);
+                    Assert.Equal("particle.water-fountain", importedBoundAcceleration.EffectKey);
+                    Assert.Equal(boundAccelerationId, importedBoundAcceleration.Settings!.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Binding!.OwnerId);
+                    Assert.Equal("FountainAccelerationX", importedBoundAcceleration.Settings!.Single(setting => setting.ControlKey == "AccelerationXPxPerSecond2").Binding!.PropertyName);
+                    Assert.Equal(boundAccelerationId, importedBoundAcceleration.Settings!.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Binding!.OwnerId);
+                    Assert.Equal("FountainAccelerationY", importedBoundAcceleration.Settings!.Single(setting => setting.ControlKey == "AccelerationYPxPerSecond2").Binding!.PropertyName);
+
+                    var importedArc = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(arcingObjectId).ParticleEffect);
+                    Assert.Equal("particle.electrical-arcing", importedArc.EffectKey);
+                    Assert.Equal(directionBindingId, importedArc.Settings!.Single(setting => setting.ControlKey == "DirectionDegrees").Binding!.OwnerId);
+                    Assert.Equal(35d, ReadNumber(importedArc.Settings!.Single(setting => setting.ControlKey == "EmissionTimingJitterPercent").Value));
+
+                    var importedOmittedFountain = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(omittedObjectId).ParticleEffect);
+                    Assert.Equal("particle.water-fountain", importedOmittedFountain.EffectKey);
+                    Assert.Null(importedOmittedFountain.Settings);
+
+                    var importedLegacySparks = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(legacyObjectId).ParticleEffect);
+                    Assert.Equal("particle.electrical-sparks", importedLegacySparks.EffectKey);
+                    Assert.Equal(0.75d, ReadNumber(importedLegacySparks.Settings!.Single(setting => setting.ControlKey == "EmissionRateMultiplier").Value));
+                    var importedLegacySpatter = Assert.IsType<RuntimeParticleEffectAttachmentDto>(ImportExportedObject(spatterObjectId).ParticleEffect);
+                    Assert.Equal("particle.water-spatter", importedLegacySpatter.EffectKey);
+                    Assert.Equal(0d, ReadNumber(importedLegacySpatter.Settings!.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Value));
+                    Assert.Equal(spatterBindingId, importedLegacySpatter.Settings!.Single(setting => setting.ControlKey == "SpawnRadiusMultiplier").Binding!.OwnerId);
+                }
+                finally
+                {
+                    Directory.Delete(tempRoot, recursive: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        }), nameof(DirectionalParticleRecipes_AuthorPersistExportAndReimportGenericSettings));
+
+        if (failure is not null) throw failure;
     }
 
     [Fact]

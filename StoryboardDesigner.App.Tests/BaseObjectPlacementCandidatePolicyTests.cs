@@ -25,6 +25,7 @@ public sealed class BaseObjectPlacementCandidatePolicyTests
                     PositionX = 668,
                     PositionY = 155,
                     IsPartOfParent = true,
+                    HideContainedObjects = false,
                     Placement = new StructuralPartPlacement
                     {
                         Mode = StructuralPartPlacementKind.ParentRelative,
@@ -68,11 +69,30 @@ public sealed class BaseObjectPlacementCandidatePolicyTests
         Directory.CreateDirectory(tempRoot);
         try
         {
+            var objectImagePath = Path.Combine(tempRoot, "inherited-child.png");
+            File.WriteAllBytes(objectImagePath, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9f2NEAAAAASUVORK5CYII="));
+            root.HideContainedObjects = false;
+            foreach (var baseChild in EnumerateObjectTree(root.ContainedObjects))
+            {
+                baseChild.IncludeInPreview = true;
+                baseChild.ImageVariants =
+                [
+                    new ObjectImageVariant
+                    {
+                        VariantName = "default",
+                        FullImagePath = objectImagePath,
+                        IsDefault = true
+                    }
+                ];
+            }
+
             var projectPath = Path.Combine(tempRoot, "BaseObjectPlacement.sbe.json");
             var export = new JsonExportService();
             export.SaveProjectModel(projectPath, project);
             var reopened = Assert.IsType<ProjectModel>(export.TryLoadProjectModel(projectPath));
-            var reopenedPlacement = Assert.Single(reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().GameObjects);
+            var reopenedArea = reopened.Planets.Single().Countries.Single().Areas.Single();
+            var reopenedRoom = Assert.Single(reopenedArea.Rooms);
+            var reopenedPlacement = Assert.Single(reopenedRoom.GameObjects);
             Assert.Empty(reopenedPlacement.ContainedObjects);
             var reopenedBase = Assert.Single(reopened.Planets.Single().Countries.Single().Areas.Single().BaseObjects);
             Assert.Equal(2, reopenedBase.ContainedObjects.Count);
@@ -81,6 +101,29 @@ public sealed class BaseObjectPlacementCandidatePolicyTests
             Assert.Equal(new[] { "Movement", "Scale", "Shake" }, reopenedBase.ContainedObjects[0].InheritParentCueCategories);
             Assert.Equal(placed.PositionX, reopenedPlacement.PositionX);
             Assert.Equal(placed.PositionY, reopenedPlacement.PositionY);
+
+            var definitions = EffectiveGamePropertyResolver.EnumerateBaseObjects(reopened)
+                .ToDictionary(static gameObject => gameObject.ObjectId);
+            var roomDesigner = new RoomDesignerTabViewModel(
+                reopenedRoom,
+                800,
+                600,
+                definitionResolver: id => definitions.GetValueOrDefault(id));
+            try
+            {
+                Assert.Empty(reopenedPlacement.ContainedObjects);
+                Assert.Equal(
+                    new[] { "Door Handle", "Left Door", "Right Door" },
+                    roomDesigner.RenderableRoomChildObjects.Select(static preview => preview.DisplayName).OrderBy(static name => name).ToArray());
+                Assert.All(roomDesigner.RenderableRoomChildObjects, static preview => Assert.NotNull(preview.ThumbnailSource));
+                Assert.All(roomDesigner.RenderableRoomChildObjects, static preview => Assert.True(preview.IsDefinitionPreview));
+                Assert.Equal(3, roomDesigner.RoomChildObjects.Count(preview => preview.IsDefinitionPreview));
+                Assert.Single(roomDesigner.RoomRenderOrderItems);
+            }
+            finally
+            {
+                roomDesigner.Dispose();
+            }
 
             export.ExportCleanProjectV1(projectPath, reopened);
             using var runtime = JsonDocument.Parse(File.ReadAllText(Path.Combine(
@@ -113,6 +156,18 @@ public sealed class BaseObjectPlacementCandidatePolicyTests
         static string RuntimeDefault(JsonElement obj, string propertyName) => obj.GetProperty("gameProperties").EnumerateArray()
             .Single(property => string.Equals(property.GetProperty("name").GetString(), propertyName, StringComparison.OrdinalIgnoreCase))
             .GetProperty("defaultValue").GetString()!;
+
+        static IEnumerable<GameObject> EnumerateObjectTree(IEnumerable<GameObject> roots)
+        {
+            foreach (var gameObject in roots)
+            {
+                yield return gameObject;
+                foreach (var nested in EnumerateObjectTree(gameObject.ContainedObjects))
+                {
+                    yield return nested;
+                }
+            }
+        }
     }
 
     [Fact]

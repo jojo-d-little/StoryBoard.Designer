@@ -889,7 +889,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             preview.UpdateGridCellSize(_roomGridCellSize);
 
             RoomChildObjects.Add(preview);
-            AddVisibleContainedObjectPreviews(gameObject, preview.DrawOrderZIndex, 1);
+            AddVisibleContainedObjectPreviews(gameObject, preview.DrawOrderZIndex, 1, gameObject.ObjectId);
         }
 
         // Once the author has explicitly arranged the visible room objects, preserve that
@@ -967,7 +967,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         {
             var item = new RoomDesignerRenderOrderItemViewModel(Room, preview, preview.DrawOrderZIndex);
             RoomPreviewRenderOrderItems.Add(item);
-            if (!preview.GameObject.IsPartOfParent)
+            if (!preview.IsDefinitionPreview && !preview.GameObject.IsPartOfParent)
             {
                 RoomRenderOrderItems.Add(item);
             }
@@ -1151,10 +1151,10 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void AddVisibleContainedObjectPreviews(GameObject parent, int rootDrawOrder, int depth)
+    private void AddVisibleContainedObjectPreviews(GameObject parent, int rootDrawOrder, int depth, Guid rootPlacementId)
     {
         var effectiveParent = parent.ResolveEffectiveDefinitionOwnedSource(_definitionResolver);
-        var children = parent.ContainedObjects;
+        var children = parent.IsRoomInstance ? effectiveParent.ContainedObjects : parent.ContainedObjects;
         foreach (var child in children)
         {
             var effectiveChild = child.ResolveEffectiveDefinitionOwnedSource(_definitionResolver);
@@ -1170,8 +1170,10 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
             // Structural parts defined by a linked object need a throwaway proxy because
             // their placement is inherited from the definition rather than the instance.
-            var previewObject = parent.IsRoomInstance && isStructuralPart
-                ? CreateLinkedStructuralPartPreview(parent, child, effectiveParent, effectiveChild)
+            var previewObject = parent.IsRoomInstance
+                ? isStructuralPart
+                    ? CreateLinkedStructuralPartPreview(parent, child, effectiveParent, effectiveChild)
+                    : CreateLinkedContainedObjectPreview(parent, child, effectiveChild)
                 : child;
             var structuralPlacement = isStructuralPart && !parent.IsRoomInstance
                 ? ResolveStructuralPartPreviewPlacement(parent, effectiveParent, effectiveChild)
@@ -1179,7 +1181,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             if (parent.IsRoomInstance && isStructuralPart)
             {
                 _derivedStructuralPartOrders[previewObject.ObjectId] =
-                    (parent.ObjectId, effectiveChild.StructuralPartRelativeRenderOrder);
+                    (rootPlacementId, effectiveChild.StructuralPartRelativeRenderOrder);
             }
 
             var preview = new RoomDesignerPreviewObjectViewModel(
@@ -1190,7 +1192,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
                 _runtimeExportDirectoryAccessor,
                 structuralPlacement?.X,
                 structuralPlacement?.Y,
-                structuralPlacement?.RotationDegrees)
+                structuralPlacement?.RotationDegrees,
+                isDefinitionPreview: parent.IsRoomInstance)
             {
                 // Structural children use their definition-owned rank relative to the
                 // parent's draw order; ordinary contained objects retain room ordering.
@@ -1202,11 +1205,33 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             preview.UpdateGridCellSize(_roomGridCellSize);
             RoomChildObjects.Add(preview);
 
-            if (!parent.IsRoomInstance)
-            {
-                AddVisibleContainedObjectPreviews(child, rootDrawOrder, depth + 1);
-            }
+            AddVisibleContainedObjectPreviews(previewObject, rootDrawOrder, depth + 1, rootPlacementId);
         }
+    }
+
+    private static GameObject CreateLinkedContainedObjectPreview(GameObject parent, GameObject child, GameObject effectiveChild)
+    {
+        var placement = effectiveChild.Placement;
+        return new GameObject
+        {
+            ObjectId = CreateDerivedPreviewId(parent.ObjectId, child.ObjectId),
+            Name = effectiveChild.Name,
+            LinkedBaseObjectId = child.ObjectId,
+            IsPartOfParent = effectiveChild.IsPartOfParent,
+            Placement = placement is null
+                ? new StructuralPartPlacement()
+                : new StructuralPartPlacement
+                {
+                    Mode = placement.Mode,
+                    ParentRelativeOffsetX = placement.ParentRelativeOffsetX,
+                    ParentRelativeOffsetY = placement.ParentRelativeOffsetY,
+                    RoomCoordinateX = placement.RoomCoordinateX,
+                    RoomCoordinateY = placement.RoomCoordinateY
+                },
+            PositionX = effectiveChild.PositionX,
+            PositionY = effectiveChild.PositionY,
+            ImageRotationDegrees = effectiveChild.ImageRotationDegrees
+        };
     }
 
     private static GameObject CreateLinkedStructuralPartPreview(GameObject parent, GameObject child, GameObject effectiveParent, GameObject effectiveChild)
@@ -1392,7 +1417,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         double nextX,
         double nextY)
     {
-        if (selected is null || selected.GameObject.IsPartOfParent)
+        if (selected is null || selected.IsDefinitionPreview || selected.GameObject.IsPartOfParent)
         {
             return false;
         }
@@ -1609,7 +1634,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
 
     private void EditRoomChildObjectImage(RoomDesignerPreviewObjectViewModel? preview)
     {
-        if (preview is null || _editRoomChildObjectImageAction is null)
+        if (preview is null || preview.IsDefinitionPreview || _editRoomChildObjectImageAction is null)
         {
             return;
         }

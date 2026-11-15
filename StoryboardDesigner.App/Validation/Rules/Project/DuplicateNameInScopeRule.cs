@@ -1,4 +1,5 @@
 using StoryboardDesigner.App.Models;
+using StoryboardDesigner.App.Services;
 using StoryboardDesigner.App.Validation.Contracts;
 
 namespace StoryboardDesigner.App.Validation.Rules.Project;
@@ -69,7 +70,7 @@ public sealed class DuplicateNameInScopeRule : IValidationRule
                 yield break;
 
             case Room room:
-                foreach (var issue in BuildRoomObjectDuplicateNameIssues(room, project))
+                foreach (var issue in BuildRoomObjectDuplicateNameIssues(room, project, context.SharedState))
                 {
                     yield return issue;
                 }
@@ -105,12 +106,20 @@ public sealed class DuplicateNameInScopeRule : IValidationRule
         }
     }
 
-    private IEnumerable<ValidationIssue> BuildRoomObjectDuplicateNameIssues(Room room, ProjectModel project)
+    private IEnumerable<ValidationIssue> BuildRoomObjectDuplicateNameIssues(
+        Room room,
+        ProjectModel project,
+        IValidationSharedState sharedState)
     {
+        var baseObjectsById = sharedState.GetOrAdd(
+            "NAME:BaseObjectsById",
+            () => EffectiveGamePropertyResolver.EnumerateBaseObjects(project)
+                .Where(static obj => obj.ObjectId != Guid.Empty)
+                .GroupBy(static obj => obj.ObjectId)
+                .ToDictionary(static group => group.Key, static group => group.First()));
+
         var groups = room.GameObjects
-            .Where(static obj =>
-                !(obj.IsQuantifiable
-                  && string.Equals(obj.QuantifiablePlacementDistributionMode, "IndividualInstances", StringComparison.OrdinalIgnoreCase)))
+            .Where(obj => !IsQuantifiableIndividualInstance(obj, baseObjectsById))
             .Select(static obj => obj.Name?.Trim() ?? string.Empty)
             .Where(static name => !string.IsNullOrWhiteSpace(name))
             .GroupBy(static name => name, StringComparer.OrdinalIgnoreCase)
@@ -125,6 +134,20 @@ public sealed class DuplicateNameInScopeRule : IValidationRule
                 BuildRoomPath(room, project),
                 $"Duplicate game object name '{group.Key}' in room '{room.Name}'.");
         }
+    }
+
+    private static bool IsQuantifiableIndividualInstance(
+        GameObject gameObject,
+        IReadOnlyDictionary<Guid, GameObject> baseObjectsById)
+    {
+        var definition = gameObject.ResolveEffectiveDefinitionOwnedSource(
+            id => baseObjectsById.TryGetValue(id, out var baseObject) ? baseObject : null);
+
+        return definition.IsQuantifiable
+               && string.Equals(
+                   definition.QuantifiablePlacementDistributionMode,
+                   "IndividualInstances",
+                   StringComparison.OrdinalIgnoreCase);
     }
 
     private static string BuildPlanetPath(Planet planet, ProjectModel project)
