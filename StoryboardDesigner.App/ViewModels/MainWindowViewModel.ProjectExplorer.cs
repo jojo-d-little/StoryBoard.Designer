@@ -9824,6 +9824,8 @@ public sealed partial class MainWindowViewModel
                          || !string.Equals(objectNode.GameObject.FootprintCornerStyle, updated.FootprintCornerStyle, StringComparison.Ordinal)
                          || !string.Equals(objectNode.GameObject.HeadingDirection, updated.HeadingDirection, StringComparison.Ordinal)
                          || objectNode.GameObject.ObjectHeightUnits != updated.ObjectHeightUnits
+                         || objectNode.GameObject.HorizontalReach != updated.HorizontalReach
+                         || objectNode.GameObject.VerticalReach != updated.VerticalReach
                          || objectNode.GameObject.HeightInRoom != updated.HeightInRoom
                          || (linkedDefinition is null
                              && (!Nullable.Equals(objectNode.GameObject.StackScaleStepOverride, updated.StackScaleStepOverride)
@@ -9904,6 +9906,7 @@ public sealed partial class MainWindowViewModel
         objectNode.GameObject.FootprintCornerStyle = updated.FootprintCornerStyle;
         objectNode.GameObject.HeadingDirection = updated.HeadingDirection;
         objectNode.GameObject.ObjectHeightUnits = updated.ObjectHeightUnits;
+        objectNode.GameObject.ApplyReachDefaults(updated.HorizontalReach, updated.VerticalReach);
         objectNode.GameObject.HeightInRoom = updated.HeightInRoom;
         if (linkedDefinition is null)
         {
@@ -10076,6 +10079,8 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle = settings.FootprintCornerStyle,
             HeadingDirection = settings.HeadingDirection,
             ObjectHeightUnits = settings.ObjectHeightUnits,
+            HorizontalReach = settings.HorizontalReach,
+            VerticalReach = settings.VerticalReach,
             HeightInRoom = settings.HeightInRoom,
             StackScaleStepOverride = settings.StackScaleStepOverride,
             MinStackScaleOverride = settings.MinStackScaleOverride,
@@ -10170,6 +10175,8 @@ public sealed partial class MainWindowViewModel
                 FootprintCornerStyle: gameObject.FootprintCornerStyle,
                 HeadingDirection: gameObject.HeadingDirection,
                 ObjectHeightUnits: gameObject.ObjectHeightUnits,
+                HorizontalReach: gameObject.HorizontalReach,
+                VerticalReach: gameObject.VerticalReach,
                 HeightInRoom: gameObject.HeightInRoom,
                 StackScaleStepOverride: stackScaleStepOverride,
                 MinStackScaleOverride: minStackScaleOverride,
@@ -10250,6 +10257,8 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle: gameObject.FootprintCornerStyle,
             HeadingDirection: gameObject.HeadingDirection,
             ObjectHeightUnits: gameObject.ObjectHeightUnits,
+            HorizontalReach: gameObject.HorizontalReach,
+            VerticalReach: gameObject.VerticalReach,
             HeightInRoom: gameObject.HeightInRoom,
             StackScaleStepOverride: stackScaleStepOverride,
             MinStackScaleOverride: minStackScaleOverride,
@@ -10652,6 +10661,8 @@ public sealed partial class MainWindowViewModel
                          || !string.Equals(objectNode.GameObject.FootprintCornerStyle, updated.FootprintCornerStyle, StringComparison.Ordinal)
                          || !string.Equals(objectNode.GameObject.HeadingDirection, updated.HeadingDirection, StringComparison.Ordinal)
                          || objectNode.GameObject.ObjectHeightUnits != updated.ObjectHeightUnits
+                         || objectNode.GameObject.HorizontalReach != updated.HorizontalReach
+                         || objectNode.GameObject.VerticalReach != updated.VerticalReach
                          || objectNode.GameObject.HeightInRoom != updated.HeightInRoom
                          || (linkedDefinition is null
                              && (!Nullable.Equals(objectNode.GameObject.StackScaleStepOverride, updated.StackScaleStepOverride)
@@ -10721,6 +10732,7 @@ public sealed partial class MainWindowViewModel
         objectNode.GameObject.FootprintCornerStyle = updated.FootprintCornerStyle;
         objectNode.GameObject.HeadingDirection = updated.HeadingDirection;
         objectNode.GameObject.ObjectHeightUnits = updated.ObjectHeightUnits;
+        objectNode.GameObject.ApplyReachDefaults(updated.HorizontalReach, updated.VerticalReach);
         objectNode.GameObject.HeightInRoom = updated.HeightInRoom;
         if (linkedDefinition is null)
         {
@@ -10828,6 +10840,8 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle: objectNode.GameObject.FootprintCornerStyle,
             HeadingDirection: objectNode.GameObject.HeadingDirection,
             ObjectHeightUnits: objectNode.GameObject.ObjectHeightUnits,
+            HorizontalReach: objectNode.GameObject.HorizontalReach,
+            VerticalReach: objectNode.GameObject.VerticalReach,
             HeightInRoom: objectNode.GameObject.HeightInRoom,
             StackScaleStepOverride: stackScaleStepOverride,
             MinStackScaleOverride: minStackScaleOverride,
@@ -10930,6 +10944,8 @@ public sealed partial class MainWindowViewModel
                          || !string.Equals(objectNode.GameObject.FootprintCornerStyle, updated.FootprintCornerStyle, StringComparison.Ordinal)
                          || !string.Equals(objectNode.GameObject.HeadingDirection, updated.HeadingDirection, StringComparison.Ordinal)
                          || objectNode.GameObject.ObjectHeightUnits != updated.ObjectHeightUnits
+                         || objectNode.GameObject.HorizontalReach != updated.HorizontalReach
+                         || objectNode.GameObject.VerticalReach != updated.VerticalReach
                          || objectNode.GameObject.HeightInRoom != updated.HeightInRoom
                          || (linkedDefinition is null
                              && (!Nullable.Equals(objectNode.GameObject.StackScaleStepOverride, updated.StackScaleStepOverride)
@@ -11002,6 +11018,7 @@ public sealed partial class MainWindowViewModel
         objectNode.GameObject.FootprintCornerStyle = updated.FootprintCornerStyle;
         objectNode.GameObject.HeadingDirection = updated.HeadingDirection;
         objectNode.GameObject.ObjectHeightUnits = updated.ObjectHeightUnits;
+        objectNode.GameObject.ApplyReachDefaults(updated.HorizontalReach, updated.VerticalReach);
         objectNode.GameObject.HeightInRoom = updated.HeightInRoom;
         if (linkedDefinition is null)
         {
@@ -13414,8 +13431,9 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle = template.FootprintCornerStyle,
             HeadingDirection = template.HeadingDirection,
             ObjectHeightUnits = template.ObjectHeightUnits,
+            HorizontalReach = template.HorizontalReach,
+            VerticalReach = template.VerticalReach,
             HeightInRoom = template.HeightInRoom,
-            AuthoredBaseHeightInRoom = template.AuthoredBaseHeightInRoom,
             IsHeightPinned = template.IsHeightPinned,
             PointLight = LightingModelCloner.ClonePointLight(template.PointLight),
             ParticleEffect = CloneParticleEffectAttachment(template.ParticleEffect),
@@ -13581,6 +13599,12 @@ public sealed partial class MainWindowViewModel
 
         void RemapAction(CommandAction action)
         {
+            if (action.Payload is CheckReachPayload reach)
+            {
+                string RemapReachReference(string value) => Guid.TryParse(value, out var id) && objectIds.TryGetValue(id, out var mapped)
+                    ? mapped.ToString("D") : value;
+                action.Payload = reach with { Actor = RemapReachReference(reach.Actor), Target = RemapReachReference(reach.Target) };
+            }
             if (action.MoveTargetObjectId is { } moveId && objectIds.TryGetValue(moveId, out var mappedMoveId))
             {
                 action.MoveTargetObjectId = mappedMoveId;
@@ -13781,6 +13805,8 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle: target.FootprintCornerStyle,
             HeadingDirection: target.HeadingDirection,
             ObjectHeightUnits: target.ObjectHeightUnits,
+            HorizontalReach: target.HorizontalReach,
+            VerticalReach: target.VerticalReach,
             HeightInRoom: target.HeightInRoom,
             StackScaleStepOverride: stackScaleStepOverride,
             MinStackScaleOverride: minStackScaleOverride,
@@ -13862,6 +13888,7 @@ public sealed partial class MainWindowViewModel
         target.FootprintCornerStyle = updated.FootprintCornerStyle;
         target.HeadingDirection = updated.HeadingDirection;
         target.ObjectHeightUnits = updated.ObjectHeightUnits;
+        target.ApplyReachDefaults(updated.HorizontalReach, updated.VerticalReach);
         target.HeightInRoom = updated.HeightInRoom;
         target.StackScaleStepOverride = updated.StackScaleStepOverride;
         target.MinStackScaleOverride = updated.MinStackScaleOverride;
@@ -14140,6 +14167,8 @@ public sealed partial class MainWindowViewModel
             FootprintCornerStyle: target.FootprintCornerStyle,
             HeadingDirection: target.HeadingDirection,
             ObjectHeightUnits: target.ObjectHeightUnits,
+            HorizontalReach: target.HorizontalReach,
+            VerticalReach: target.VerticalReach,
             HeightInRoom: target.HeightInRoom,
             StackScaleStepOverride: stackScaleStepOverride,
             MinStackScaleOverride: minStackScaleOverride,

@@ -49,6 +49,9 @@ public static class CommandActionSummaryPresenter
             CommandActionType.NavigateDirection => "Navigate via traversal",
             CommandActionType.NavigateDirectionPreFlightCheck => "Check requested direction is traversable",
             CommandActionType.CheckCommandContext => BuildCommandContextSummary(action),
+            CommandActionType.CheckReach => action.Payload is CheckReachPayload reach
+                ? $"Reach: {reach.Actor} → {reach.Target}"
+                : "Choose reach actor and target",
             CommandActionType.MoveRoomObjectOnGrid => BuildMoveRoomObjectOnGridSummary(action),
             CommandActionType.MoveRoomObjectByPoints => BuildMoveRoomObjectByPointsSummary(action),
             CommandActionType.RotateRoomObjectOnGrid => BuildRotateRoomObjectOnGridSummary(action),

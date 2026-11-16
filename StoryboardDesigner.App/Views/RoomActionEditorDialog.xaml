@@ -439,6 +439,15 @@
                     <CheckBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center" IsChecked="{Binding FlagValue, Mode=TwoWay}" Content="True" />
                 </Grid>
 
+                <StackPanel x:Name="CheckReachEditorPanel" Visibility="Collapsed">
+                    <TextBlock Text="Reaching actor" Margin="0,0,0,4" />
+                    <ComboBox x:Name="ReachActorComboBox" DisplayMemberPath="Label" SelectedValuePath="Value" Margin="0,0,0,10" />
+                    <TextBlock Text="Target" Margin="0,0,0,4" />
+                    <ComboBox x:Name="ReachTargetComboBox" DisplayMemberPath="Label" SelectedValuePath="Value" Margin="0,0,0,10" />
+                    <TextBlock TextWrapping="Wrap" Foreground="#6B7280"
+                               Text="Reads the actor's current Horizontal Reach (grid cells) and Vertical Reach (room-height units). Author defaults in Object Appearance; change instance values through game properties. Both objects must have physical geometry in the same room. Route physical operations through the success branch; use failure for feedback. Check again after a delay when needed." />
+                </StackPanel>
+
                 <Grid x:Name="CheckCommandContextEditorPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />

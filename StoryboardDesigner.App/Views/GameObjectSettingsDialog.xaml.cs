@@ -50,6 +50,8 @@ public partial class GameObjectSettingsDialog : Window
     private string _headingDirection = "N";
     private int _objectHeightUnits = 1;
     private int _heightInRoom;
+    private double? _horizontalReach;
+    private double? _verticalReach;
     private double? _stackScaleStepOverride;
     private double? _minStackScaleOverride;
     private PointLight? _pointLight;
@@ -109,6 +111,8 @@ public partial class GameObjectSettingsDialog : Window
         _footprintCornerStyle = string.Equals(initialValues.FootprintCornerStyle, "sharp", StringComparison.OrdinalIgnoreCase) ? "sharp" : "rounded";
         _headingDirection = NormalizeHeadingDirection(initialValues.HeadingDirection);
         _objectHeightUnits = initialValues.ObjectHeightUnits < 0 ? 0 : initialValues.ObjectHeightUnits;
+        _horizontalReach = initialValues.HorizontalReach;
+        _verticalReach = initialValues.VerticalReach;
         _heightInRoom = initialValues.HeightInRoom < 0 ? 0 : initialValues.HeightInRoom;
         _stackScaleStepOverride = SanitizeOptionalFinite(initialValues.StackScaleStepOverride);
         _minStackScaleOverride = SanitizeOptionalFinite(initialValues.MinStackScaleOverride);
@@ -292,6 +296,8 @@ public partial class GameObjectSettingsDialog : Window
                 FootprintCornerStyle: _footprintCornerStyle,
                 HeadingDirection: _headingDirection,
                 ObjectHeightUnits: _objectHeightUnits,
+                HorizontalReach: _horizontalReach,
+                VerticalReach: _verticalReach,
                 HeightInRoom: _heightInRoom,
                 StackScaleStepOverride: _stackScaleStepOverride,
                 MinStackScaleOverride: _minStackScaleOverride,
@@ -407,6 +413,8 @@ public partial class GameObjectSettingsDialog : Window
             FootprintCornerStyle: _footprintCornerStyle,
             HeadingDirection: _headingDirection,
             ObjectHeightUnits: _objectHeightUnits,
+            HorizontalReach: _horizontalReach,
+            VerticalReach: _verticalReach,
             HeightInRoom: _heightInRoom,
             StackScaleStepOverride: _stackScaleStepOverride,
             MinStackScaleOverride: _minStackScaleOverride,
@@ -452,6 +460,8 @@ public partial class GameObjectSettingsDialog : Window
         _footprintCornerStyle = dialog.FootprintCornerStyle;
         _headingDirection = dialog.HeadingDirection;
         _objectHeightUnits = dialog.ObjectHeightUnits;
+        _horizontalReach = dialog.HorizontalReach;
+        _verticalReach = dialog.VerticalReach;
         _heightInRoom = dialog.HeightInRoom;
         _stackScaleStepOverride = dialog.StackScaleStepOverride;
         _minStackScaleOverride = dialog.MinStackScaleOverride;

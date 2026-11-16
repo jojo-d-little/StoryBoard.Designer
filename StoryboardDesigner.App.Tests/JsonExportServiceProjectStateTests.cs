@@ -2538,7 +2538,7 @@ public class JsonExportServiceProjectStateTests
                 FootprintOrientation = "N",
                 FootprintCornerStyle = "rounded",
                 AuthoredRenderOrder = 1205,
-                AuthoredBaseHeightInRoom = 3,
+                HeightInRoom = 3,
                 IsHeightPinned = true,
                 OccupiedCellIds = ["A.A", "B.A"],
                 OccupancyDerivationSourceEcho = "x=10;y=20;anchor=TopLeft;footprint=2x1;orientation=N;cell=40",
@@ -2585,7 +2585,8 @@ public class JsonExportServiceProjectStateTests
                 Assert.Equal(1205, savedObject.GetProperty("authoredRenderOrder").GetInt32());
                 var appearance = savedObject.GetProperty("appearance");
                 Assert.Equal("rounded", appearance.GetProperty("footprintCornerStyle").GetString());
-                Assert.Equal(3, appearance.GetProperty("authoredBaseHeightInRoom").GetInt32());
+                Assert.Equal(3, appearance.GetProperty("heightInRoom").GetInt32());
+                Assert.False(appearance.TryGetProperty("authoredBaseHeightInRoom", out _));
                 Assert.True(appearance.GetProperty("isHeightPinned").GetBoolean());
                 var occupiedCells = appearance.GetProperty("occupiedCellIds").EnumerateArray().Select(item => item.GetString()).ToArray();
                 Assert.Equal(new[] { "A.A", "B.A" }, occupiedCells);
@@ -2607,7 +2608,7 @@ public class JsonExportServiceProjectStateTests
             Assert.Equal(1.25, loadedObject.ResolveImageScale(null), 3);
             Assert.Equal(1205, loadedObject.AuthoredRenderOrder);
             Assert.Equal("rounded", loadedObject.FootprintCornerStyle);
-            Assert.Equal(3, loadedObject.AuthoredBaseHeightInRoom);
+            Assert.Equal(3, loadedObject.HeightInRoom);
             Assert.True(loadedObject.IsHeightPinned);
             Assert.Equal(new[] { "A.A", "B.A" }, loadedObject.OccupiedCellIds);
             Assert.Equal("x=10;y=20;anchor=TopLeft;footprint=2x1;orientation=N;cell=40", loadedObject.OccupancyDerivationSourceEcho);

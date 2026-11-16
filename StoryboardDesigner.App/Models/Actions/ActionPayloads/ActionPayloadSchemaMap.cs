@@ -13,6 +13,7 @@ public static class ActionPayloadSchemaMap
             [CommandActionType.SetFlag] = new(CommandActionType.SetFlag, typeof(SetFlagPayload), [nameof(CommandAction.FlagName), nameof(CommandAction.FlagValue)]),
             [CommandActionType.CheckGameProperty] = new(CommandActionType.CheckGameProperty, typeof(CheckGamePropertyPayload), [nameof(CommandAction.FlagName), nameof(CommandAction.FlagValue)]),
             [CommandActionType.CheckCommandContext] = new(CommandActionType.CheckCommandContext, typeof(CheckCommandContextPayload), []),
+            [CommandActionType.CheckReach] = new(CommandActionType.CheckReach, typeof(CheckReachPayload), []),
             [CommandActionType.SetGameProperty] = new(CommandActionType.SetGameProperty, typeof(SetGamePropertyPayload), [nameof(CommandAction.GamePropertyName), nameof(CommandAction.GamePropertyValue)]),
             [CommandActionType.SetPhase] = new(CommandActionType.SetPhase, typeof(SetPhasePayload), [nameof(CommandAction.PhaseKey)]),
             [CommandActionType.TriggerParticleEffect] = new(CommandActionType.TriggerParticleEffect, typeof(TriggerParticleEffectPayload), [nameof(CommandAction.TriggerParticleEffectObjectId)]),

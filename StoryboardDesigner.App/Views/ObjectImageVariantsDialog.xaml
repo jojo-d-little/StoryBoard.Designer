@@ -47,6 +47,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="150" />
@@ -108,13 +110,18 @@
                     <TextBlock Grid.Row="10" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Height In Room" ToolTip="Non-negative vertical offset for this object in room coordinates." />
                     <TextBox x:Name="HeightInRoomTextBox" Grid.Row="10" Grid.Column="1" Margin="0,8,0,0" ToolTip="Non-negative integer room offset." PreviewTextInput="WholeNumberTextBox_OnPreviewTextInput" DataObject.Pasting="WholeNumberTextBox_OnPasting" />
 
-                    <TextBlock Grid.Row="11" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Stack Scale Step" ToolTip="Optional per-object scale step override when stacked." />
-                    <TextBox x:Name="StackScaleStepOverrideTextBox" Grid.Row="11" Grid.Column="1" Margin="0,8,0,0" ToolTip="Optional decimal from 0.01 to 0.20. Leave blank to use project default." PreviewTextInput="OptionalDecimalTextBox_OnPreviewTextInput" DataObject.Pasting="OptionalDecimalTextBox_OnPasting" />
-                    
-                    <TextBlock Grid.Row="12" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Min Stack Scale" ToolTip="Optional per-object minimum scale clamp." />
-                    <TextBox x:Name="MinStackScaleOverrideTextBox" Grid.Row="12" Grid.Column="1" Margin="0,8,0,0" ToolTip="Optional decimal from 0.25 to 1.00. Leave blank to use project default." PreviewTextInput="OptionalDecimalTextBox_OnPreviewTextInput" DataObject.Pasting="OptionalDecimalTextBox_OnPasting" />
+                    <TextBlock Grid.Row="11" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Horizontal Reach" ToolTip="Optional Base default in grid cells. Blank omits the capability; zero permits contact only. Instance overrides use game properties." />
+                    <TextBox x:Name="HorizontalReachTextBox" Grid.Row="11" Grid.Column="1" Margin="0,8,0,0" ToolTip="Finite nonnegative grid-cell distance. Blank omits the default." />
+                    <TextBlock Grid.Row="12" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Vertical Reach" ToolTip="Optional Base default in room-height units beyond the actor's physical body, equally above and below. Instance overrides use game properties." />
+                    <TextBox x:Name="VerticalReachTextBox" Grid.Row="12" Grid.Column="1" Margin="0,8,0,0" ToolTip="Finite nonnegative room-height gap. Blank omits the default; zero permits contact only." />
 
-                    <Border Grid.Row="13" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0" Padding="6" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Background="#F9FAFB">
+                    <TextBlock Grid.Row="13" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Stack Scale Step" ToolTip="Optional per-object scale step override when stacked." />
+                    <TextBox x:Name="StackScaleStepOverrideTextBox" Grid.Row="13" Grid.Column="1" Margin="0,8,0,0" ToolTip="Optional decimal from 0.01 to 0.20. Leave blank to use project default." PreviewTextInput="OptionalDecimalTextBox_OnPreviewTextInput" DataObject.Pasting="OptionalDecimalTextBox_OnPasting" />
+                    
+                    <TextBlock Grid.Row="14" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Min Stack Scale" ToolTip="Optional per-object minimum scale clamp." />
+                    <TextBox x:Name="MinStackScaleOverrideTextBox" Grid.Row="14" Grid.Column="1" Margin="0,8,0,0" ToolTip="Optional decimal from 0.25 to 1.00. Leave blank to use project default." PreviewTextInput="OptionalDecimalTextBox_OnPreviewTextInput" DataObject.Pasting="OptionalDecimalTextBox_OnPasting" />
+
+                    <Border Grid.Row="15" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0" Padding="6" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Background="#F9FAFB">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

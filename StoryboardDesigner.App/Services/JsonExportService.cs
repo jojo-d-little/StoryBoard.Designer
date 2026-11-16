@@ -67,6 +67,7 @@ public sealed class JsonExportService : IJsonExportService
             return json;
         }
 
+        PruneLegacyAuthoredBaseHeight(root);
         PruneLinkedDefinitionOwnedJsonProperties(root);
         return root.ToJsonString(_jsonOptions);
     }
@@ -80,8 +81,15 @@ public sealed class JsonExportService : IJsonExportService
                 {
                     foreach (var propertyName in LinkedDefinitionOwnedJsonProperties)
                     {
+                        if (string.Equals(propertyName, "appearance", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
                         obj.Remove(propertyName);
                     }
+
+                    PruneLinkedInstanceAppearance(obj);
                 }
 
                 foreach (var child in obj.ToList())
@@ -100,6 +108,57 @@ public sealed class JsonExportService : IJsonExportService
                     {
                         PruneLinkedDefinitionOwnedJsonProperties(child);
                     }
+                }
+
+                break;
+        }
+    }
+
+    private static void PruneLinkedInstanceAppearance(JsonObject obj)
+    {
+        if (!TryGetJsonProperty(obj, "appearance", out _, out var appearanceNode)
+            || appearanceNode is not JsonObject appearance)
+        {
+            return;
+        }
+
+        foreach (var propertyName in appearance.Select(static property => property.Key).ToList())
+        {
+            if (!string.Equals(propertyName, "heightInRoom", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(propertyName, "isHeightPinned", StringComparison.OrdinalIgnoreCase))
+            {
+                appearance.Remove(propertyName);
+            }
+        }
+
+        if (appearance.Count == 0)
+        {
+            obj.Remove("appearance");
+        }
+    }
+
+    private static void PruneLegacyAuthoredBaseHeight(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject jsonObject:
+                foreach (var property in jsonObject.Select(static property => property.Key).ToList())
+                {
+                    if (string.Equals(property, "authoredBaseHeightInRoom", StringComparison.OrdinalIgnoreCase))
+                    {
+                        jsonObject.Remove(property);
+                    }
+                    else if (jsonObject[property] is { } child)
+                    {
+                        PruneLegacyAuthoredBaseHeight(child);
+                    }
+                }
+
+                break;
+            case JsonArray jsonArray:
+                foreach (var child in jsonArray)
+                {
+                    PruneLegacyAuthoredBaseHeight(child);
                 }
 
                 break;
@@ -2986,6 +3045,11 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.EchoMessage => BuildEchoMessagePayloadElement(),
                 CommandActionType.CheckGameProperty => BuildCheckGamePropertyPayloadElement(ActionPayloadAccessors.GetCheckPropertyName(action), ActionPayloadAccessors.GetCheckExpectedValue(action), ActionPayloadAccessors.GetCheckGamePropertyReference(action)),
                 CommandActionType.CheckCommandContext => BuildCheckCommandContextPayloadElement(checkCommandContextPayload),
+                CommandActionType.CheckReach => new ProjectCheckReachActionPayloadDto
+                {
+                    Actor = ((CheckReachPayload)action.Payload!).Actor,
+                    Target = ((CheckReachPayload)action.Payload!).Target
+                },
                 CommandActionType.ClearActiveRoomObjects => BuildClearActiveRoomObjectsPayloadElement(clearActivePayload.ClearScope),
                 CommandActionType.CloseObject => BuildCloseObjectPayloadElement(),
                 CommandActionType.InvokeProcedure => BuildInvokeProcedurePayloadElement(procedureId),
@@ -3221,6 +3285,10 @@ public sealed class JsonExportService : IJsonExportService
         else if (actionType == CommandActionType.ClearObjectPresentationCues)
         {
             model.Payload = new ClearObjectPresentationCuesPayload(TryGetObjectPresentationCueObjectIdFromPayload(action.Payload));
+        }
+        else if (action.Payload is ProjectCheckReachActionPayloadDto checkReach)
+        {
+            model.Payload = new CheckReachPayload(checkReach.Actor ?? "CurrentPlayer", checkReach.Target);
         }
         else if (action.Payload is ProjectCaptureObjectsOnObjectFootprintActionPayloadDto captureSet)
         {
@@ -3626,7 +3694,8 @@ public sealed class JsonExportService : IJsonExportService
         var list = new List<T>();
         foreach (var filePath in Directory.EnumerateFiles(folderPath, $"*{fileSuffix}").OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
         {
-            var json = NormalizePreRetirementComputedPropertyWireName(File.ReadAllText(filePath));
+            var json = NormalizeLegacyAuthoredBaseHeight(
+                NormalizePreRetirementComputedPropertyWireName(File.ReadAllText(filePath)));
             T? item;
             try
             {
@@ -4754,7 +4823,9 @@ public sealed class JsonExportService : IJsonExportService
             ImageVariantChooserScript = isLinkedInstance || string.IsNullOrWhiteSpace(obj.ImageVariantChooserScript)
                 ? null
                 : obj.ImageVariantChooserScript,
-            Appearance = isLinkedInstance ? null : ToProjectGameObjectAppearanceDto(obj),
+            Appearance = isLinkedInstance
+                ? ToLinkedPlacementHeightAppearanceDto(obj)
+                : ToProjectGameObjectAppearanceDto(obj),
             PointLight = isLinkedInstance ? null : LightingContractMapper.ToProjectPointLightDto(obj.PointLight),
             ParticleEffect = isLinkedInstance || obj.ParticleEffect is null
                 ? null
@@ -4948,8 +5019,9 @@ public sealed class JsonExportService : IJsonExportService
             FootprintCornerStyle = NormalizeFootprintCornerStyle(obj.Appearance?.FootprintCornerStyle),
             HeadingDirection = NormalizeHeadingDirection(obj.Appearance?.HeadingDirection),
             ObjectHeightUnits = obj.Appearance?.ObjectHeightUnits >= 0 ? obj.Appearance.ObjectHeightUnits : 1,
+            HorizontalReach = obj.Appearance?.HorizontalReach,
+            VerticalReach = obj.Appearance?.VerticalReach,
             HeightInRoom = obj.Appearance?.HeightInRoom ?? 0,
-            AuthoredBaseHeightInRoom = obj.Appearance?.AuthoredBaseHeightInRoom ?? 0,
             IsHeightPinned = obj.Appearance?.IsHeightPinned ?? false,
             PointLight = LightingContractMapper.ToPointLightModel(obj.PointLight),
             ParticleEffect = obj.ParticleEffect is null
@@ -5151,9 +5223,11 @@ public sealed class JsonExportService : IJsonExportService
             obj.FootprintCornerStyle = NormalizeFootprintCornerStyle(definition.FootprintCornerStyle);
             obj.HeadingDirection = definition.HeadingDirection;
             obj.ObjectHeightUnits = definition.ObjectHeightUnits;
-            obj.HeightInRoom = definition.HeightInRoom;
-            obj.AuthoredBaseHeightInRoom = definition.AuthoredBaseHeightInRoom;
-            obj.IsHeightPinned = definition.IsHeightPinned;
+            obj.HorizontalReach = definition.HorizontalReach;
+            obj.VerticalReach = definition.VerticalReach;
+            // Placement elevation belongs to this concrete linked instance; only definition-owned
+            // appearance properties inherit from the Base Object.
+            obj.IsHeightPinned = obj.HeightInRoom == 0 ? false : obj.IsHeightPinned;
             obj.PointLight = LightingModelCloner.ClonePointLight(definition.PointLight);
             obj.ParticleEffect = definition.ParticleEffect is null
                 ? null
@@ -5695,6 +5769,13 @@ public sealed class JsonExportService : IJsonExportService
         return new string(characters.ToArray());
     }
 
+    private static double? ValidateReachDefault(double? value)
+    {
+        if (!InteractionReachSettings.IsValid(value))
+            throw new InvalidOperationException("Reach defaults must be finite and nonnegative, or omitted.");
+        return value;
+    }
+
     private static ProjectGameObjectAppearanceDto? ToProjectGameObjectAppearanceDto(GameObject obj)
     {
         var normalizedSpatialType = NormalizeSpatialTypeName(obj.SpatialType);
@@ -5711,9 +5792,10 @@ public sealed class JsonExportService : IJsonExportService
             FootprintCornerStyle = NormalizeFootprintCornerStyle(obj.FootprintCornerStyle),
             HeadingDirection = NormalizeHeadingDirection(obj.HeadingDirection),
             ObjectHeightUnits = obj.ObjectHeightUnits,
+            HorizontalReach = ValidateReachDefault(obj.HorizontalReach),
+            VerticalReach = ValidateReachDefault(obj.VerticalReach),
             HeightInRoom = obj.HeightInRoom,
-            AuthoredBaseHeightInRoom = obj.AuthoredBaseHeightInRoom,
-            IsHeightPinned = obj.AuthoredBaseHeightInRoom == 0 ? false : obj.IsHeightPinned,
+            IsHeightPinned = obj.HeightInRoom == 0 ? false : obj.IsHeightPinned,
             OccupiedCellIds = NullIfEmpty(NormalizeOccupiedCellIds(obj.OccupiedCellIds)),
             OccupancyDerivationSourceEcho = string.IsNullOrWhiteSpace(obj.OccupancyDerivationSourceEcho)
                 ? null
@@ -5723,7 +5805,7 @@ public sealed class JsonExportService : IJsonExportService
             MovementRestrictions = ToProjectObjectMovementRestrictionsDto(obj.MovementRestrictions)
         };
 
-        return IsDefaultAppearance(
+        return appearance.HorizontalReach is null && appearance.VerticalReach is null && IsDefaultAppearance(
             appearance.SpatialType,
             appearance.IsMovable,
             appearance.IsMovableDefaultValue,
@@ -5736,7 +5818,6 @@ public sealed class JsonExportService : IJsonExportService
             appearance.HeadingDirection,
             appearance.ObjectHeightUnits,
             appearance.HeightInRoom,
-            appearance.AuthoredBaseHeightInRoom,
             appearance.IsHeightPinned ?? false,
             appearance.OccupiedCellIds,
             appearance.OccupancyDerivationSourceEcho,
@@ -5745,6 +5826,17 @@ public sealed class JsonExportService : IJsonExportService
             appearance.MovementRestrictions)
             ? null
             : appearance;
+    }
+
+    private static ProjectGameObjectAppearanceDto? ToLinkedPlacementHeightAppearanceDto(GameObject obj)
+    {
+        var appearance = new ProjectGameObjectAppearanceDto
+        {
+            HeightInRoom = obj.HeightInRoom,
+            IsHeightPinned = obj.HeightInRoom == 0 ? false : obj.IsHeightPinned
+        };
+
+        return appearance.HeightInRoom == 0 && appearance.IsHeightPinned == false ? null : appearance;
     }
 
     private static RuntimeGameObjectAppearanceDto? ToCleanGameObjectAppearanceDto(
@@ -5765,9 +5857,10 @@ public sealed class JsonExportService : IJsonExportService
             FootprintCornerStyle = NormalizeFootprintCornerStyle(effectiveDefinitionOwnedSource.FootprintCornerStyle),
             HeadingDirection = ToHeadingDirection(effectiveDefinitionOwnedSource.HeadingDirection),
             ObjectHeightUnits = effectiveDefinitionOwnedSource.ObjectHeightUnits,
-            HeightInRoom = effectiveDefinitionOwnedSource.HeightInRoom,
-            AuthoredBaseHeightInRoom = effectiveDefinitionOwnedSource.AuthoredBaseHeightInRoom,
-            IsHeightPinned = effectiveDefinitionOwnedSource.AuthoredBaseHeightInRoom == 0 ? null : effectiveDefinitionOwnedSource.IsHeightPinned,
+            HorizontalReach = ValidateReachDefault(effectiveDefinitionOwnedSource.HorizontalReach),
+            VerticalReach = ValidateReachDefault(effectiveDefinitionOwnedSource.VerticalReach),
+            HeightInRoom = obj.HeightInRoom,
+            IsHeightPinned = obj.HeightInRoom == 0 ? null : obj.IsHeightPinned,
             OccupiedCellIds = NullIfEmpty(NormalizeOccupiedCellIds(effectiveDefinitionOwnedSource.OccupiedCellIds)),
             OccupancyDerivationSourceEcho = string.IsNullOrWhiteSpace(effectiveDefinitionOwnedSource.OccupancyDerivationSourceEcho)
                 ? null
@@ -5777,7 +5870,7 @@ public sealed class JsonExportService : IJsonExportService
             MovementRestrictions = ToCleanObjectMovementRestrictionsDto(effectiveDefinitionOwnedSource.MovementRestrictions)
         };
 
-        return IsDefaultAppearance(
+        return appearance.HorizontalReach is null && appearance.VerticalReach is null && IsDefaultAppearance(
             appearance.SpatialType,
             appearance.IsMovable,
             appearance.IsMovableDefaultValue,
@@ -5790,7 +5883,6 @@ public sealed class JsonExportService : IJsonExportService
             appearance.HeadingDirection,
             appearance.ObjectHeightUnits,
             appearance.HeightInRoom,
-            appearance.AuthoredBaseHeightInRoom,
             appearance.IsHeightPinned,
             appearance.OccupiedCellIds,
             appearance.OccupancyDerivationSourceEcho,
@@ -5814,7 +5906,6 @@ public sealed class JsonExportService : IJsonExportService
         Direction8? headingDirection,
         int objectHeightUnits,
         int heightInRoom,
-        int authoredBaseHeightInRoom,
         bool? isHeightPinned,
         List<string>? occupiedCellIds,
         string? occupancyDerivationSourceEcho,
@@ -5835,7 +5926,6 @@ public sealed class JsonExportService : IJsonExportService
             headingDirection?.ToString(),
             objectHeightUnits,
             heightInRoom,
-            authoredBaseHeightInRoom,
             isHeightPinned ?? false,
             occupiedCellIds,
             occupancyDerivationSourceEcho,
@@ -5857,7 +5947,6 @@ public sealed class JsonExportService : IJsonExportService
         string? headingDirection,
         int objectHeightUnits,
         int heightInRoom,
-        int authoredBaseHeightInRoom,
         bool isHeightPinned,
         List<string>? occupiedCellIds,
         string? occupancyDerivationSourceEcho,
@@ -5877,7 +5966,6 @@ public sealed class JsonExportService : IJsonExportService
                && string.Equals(NormalizeHeadingDirection(headingDirection), "N", StringComparison.Ordinal)
                && objectHeightUnits == 1
                && heightInRoom == 0
-               && authoredBaseHeightInRoom == 0
                && isHeightPinned == false
                && (occupiedCellIds is null || occupiedCellIds.Count == 0)
                && string.IsNullOrWhiteSpace(occupancyDerivationSourceEcho)
@@ -7560,6 +7648,11 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.EchoMessage => BuildCleanEchoMessagePayloadElement(),
                 CommandActionType.CheckGameProperty => BuildCleanCheckGamePropertyPayloadElement(ActionPayloadAccessors.GetCheckPropertyName(action), ActionPayloadAccessors.GetCheckExpectedValue(action), ActionPayloadAccessors.GetCheckGamePropertyReference(action)),
                 CommandActionType.CheckCommandContext => BuildCleanCheckCommandContextPayloadElement(checkCommandContextPayload),
+                CommandActionType.CheckReach => new RuntimeCheckReachActionPayloadDto
+                {
+                    Actor = ((CheckReachPayload)action.Payload!).Actor,
+                    Target = ((CheckReachPayload)action.Payload!).Target
+                },
                 CommandActionType.ClearActiveRoomObjects => BuildCleanClearActiveRoomObjectsPayloadElement(ActionPayloadAccessors.GetClearActiveRoomObjectsPayload(action).ClearScope),
                 CommandActionType.CloseObject => BuildCleanCloseObjectPayloadElement(),
                 CommandActionType.InvokeProcedure => BuildCleanInvokeProcedurePayloadElement(procedureId),
@@ -9779,6 +9872,7 @@ public sealed class JsonExportService : IJsonExportService
         try
         {
             var normalizedJson = NormalizePreRetirementComputedPropertyWireName(json);
+            normalizedJson = NormalizeLegacyAuthoredBaseHeight(normalizedJson);
             normalizedJson = NormalizeLegacySoundEmitterActivationPropertyIds(normalizedJson);
             normalizedJson = CaptureFootprintMatchModeJsonNormalizer.MarkMissingOrUnsupportedAsInvalid(normalizedJson);
             if (typeof(T) == typeof(RoomDto))
@@ -9788,6 +9882,55 @@ public sealed class JsonExportService : IJsonExportService
         catch (Exception ex)
         {
             throw BuildDeserializationException(filePath, typeof(T), ex);
+        }
+    }
+
+    private static string NormalizeLegacyAuthoredBaseHeight(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)
+            || !json.Contains("authoredBaseHeightInRoom", StringComparison.OrdinalIgnoreCase))
+        {
+            return json;
+        }
+
+        var root = JsonNode.Parse(json);
+        if (root is null)
+        {
+            return json;
+        }
+
+        MigrateLegacyAuthoredBaseHeight(root);
+        return root.ToJsonString();
+    }
+
+    private static void MigrateLegacyAuthoredBaseHeight(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject jsonObject:
+                if (TryGetJsonProperty(jsonObject, "authoredBaseHeightInRoom", out var legacyName, out var legacyValue))
+                {
+                    if (!TryGetJsonProperty(jsonObject, "heightInRoom", out _, out _))
+                    {
+                        jsonObject["heightInRoom"] = legacyValue?.DeepClone();
+                    }
+
+                    jsonObject.Remove(legacyName);
+                }
+
+                foreach (var property in jsonObject.Select(static property => property.Value).ToList())
+                {
+                    MigrateLegacyAuthoredBaseHeight(property);
+                }
+
+                break;
+            case JsonArray jsonArray:
+                foreach (var item in jsonArray)
+                {
+                    MigrateLegacyAuthoredBaseHeight(item);
+                }
+
+                break;
         }
     }
 

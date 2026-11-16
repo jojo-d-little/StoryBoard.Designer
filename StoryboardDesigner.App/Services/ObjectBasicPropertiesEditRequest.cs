@@ -101,4 +101,13 @@ public sealed record ObjectBasicPropertiesEditRequest(
     GamePropertyPickerContext? ParticleEffectVariablePickerContext = null,
     Func<string, string, GamePropertyDefinition?>? ParticleEffectNewComputedVariableFactory = null,
     IReadOnlyList<GamePropertyDefinition>? ParticleEffectNewVariables = null,
-    IReadOnlyList<StructuralPartPlacementEditItem>? StructuralPartPlacements = null);
+    IReadOnlyList<StructuralPartPlacementEditItem>? StructuralPartPlacements = null,
+    double? HorizontalReach = null,
+    double? VerticalReach = null)
+{
+    /// <summary>Optional Base horizontal default; instance overrides use ordinary game properties.</summary>
+    public double? HorizontalReach { get; init; } = HorizontalReach;
+
+    /// <summary>Optional Base vertical default; instance overrides use ordinary game properties.</summary>
+    public double? VerticalReach { get; init; } = VerticalReach;
+}

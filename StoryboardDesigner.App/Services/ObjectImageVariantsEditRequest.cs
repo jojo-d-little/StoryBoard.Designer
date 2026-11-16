@@ -4,6 +4,7 @@ using Storyboard.Shared.RuntimeContracts.Enums;
 
 namespace StoryboardDesigner.App.Services;
 
+/// <summary>Values edited by Object Appearance, including optional reach defaults.</summary>
 public sealed record ObjectImageVariantsEditRequest(
     IReadOnlyList<ObjectImageVariant> ImageVariants,
     string ImageVariantChooserScript,
@@ -39,4 +40,13 @@ public sealed record ObjectImageVariantsEditRequest(
     IReadOnlyList<StructuralPartPlacementEditItem>? StructuralPartPlacements = null,
     string StructuralPartRenderOrderParentName = "Parent",
     bool StructuralPartRenderOrderIsReadOnly = false,
-    double ImageTransparency = 0);
+    double ImageTransparency = 0,
+    double? HorizontalReach = null,
+    double? VerticalReach = null)
+{
+    /// <summary>Optional finite nonnegative horizontal capability default in grid cells.</summary>
+    public double? HorizontalReach { get; init; } = HorizontalReach;
+
+    /// <summary>Optional finite nonnegative vertical capability default in room-height units.</summary>
+    public double? VerticalReach { get; init; } = VerticalReach;
+}

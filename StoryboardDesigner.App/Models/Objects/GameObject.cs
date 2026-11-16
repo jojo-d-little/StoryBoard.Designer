@@ -37,7 +37,6 @@ public sealed class GameObject : ScopeNodeBase, INotifyPropertyChanged
     private int _footprintHeightCells = 1;
     private int _objectHeightUnits = 1;
     private int _heightInRoom;
-    private int _authoredBaseHeightInRoom;
     private int _quantity = 1;
     private int _compositeMinimumRequiredPartCount = 1;
     private string _footprintOrientation = "N";
@@ -343,6 +342,49 @@ public sealed class GameObject : ScopeNodeBase, INotifyPropertyChanged
         }
     }
 
+    /// <summary>Optional authored horizontal reach default in grid cells, before ordinary property overrides.</summary>
+    public double? HorizontalReach { get; set; }
+
+    /// <summary>Optional authored vertical reach default in room-height units, before ordinary property overrides.</summary>
+    public double? VerticalReach { get; set; }
+
+    /// <summary>Authors Base defaults through Appearance, exposing their normal numeric property backing.</summary>
+    public void ApplyReachDefaults(double? horizontal, double? vertical)
+    {
+        if (!InteractionReachSettings.IsValid(horizontal) || !InteractionReachSettings.IsValid(vertical))
+            throw new ArgumentOutOfRangeException(nameof(horizontal), "Reach defaults must be finite and nonnegative, or omitted.");
+        if (LinkedBaseObjectId.HasValue) return;
+        ApplyReachDefault("horizontalReach", HorizontalReach, horizontal);
+        ApplyReachDefault("verticalReach", VerticalReach, vertical);
+        HorizontalReach = horizontal;
+        VerticalReach = vertical;
+        OnPropertyChanged(nameof(HorizontalReach));
+        OnPropertyChanged(nameof(VerticalReach));
+    }
+
+    private void ApplyReachDefault(string key, double? previous, double? value)
+    {
+        var property = Variables.FirstOrDefault(item => string.Equals(item.Name, key, StringComparison.OrdinalIgnoreCase));
+        if (property is not null)
+        {
+            // An ordinary value/source/share edit owns this value. Reopening Appearance must preserve it.
+            if (property.Computation is not null || property.SharedVariableId.HasValue
+                || !double.TryParse(property.DefaultValue, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var current) || current != previous) return;
+            if (value is null) Variables.Remove(property);
+            else property.DefaultValue = value.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        else if (value.HasValue)
+        {
+            Variables.Add(new GamePropertyDefinition
+            {
+                Name = key,
+                DefaultValue = value.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                ValueRestriction = GamePropertyValueRestriction.Numeric
+            });
+        }
+    }
+
     public int ObjectHeightUnits
     {
         get => _objectHeightUnits;
@@ -371,22 +413,6 @@ public sealed class GameObject : ScopeNodeBase, INotifyPropertyChanged
             }
 
             _heightInRoom = sanitized;
-            OnPropertyChanged();
-        }
-    }
-
-    public int AuthoredBaseHeightInRoom
-    {
-        get => _authoredBaseHeightInRoom;
-        set
-        {
-            var sanitized = value < 0 ? 0 : value;
-            if (_authoredBaseHeightInRoom == sanitized)
-            {
-                return;
-            }
-
-            _authoredBaseHeightInRoom = sanitized;
             OnPropertyChanged();
         }
     }

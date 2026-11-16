@@ -547,6 +547,8 @@ public partial class LinkedActionTreeEditorDialog : Window
         };
 
         ActionPayloadAccessors.SetEchoMessage(created, string.Empty);
+        if (created.ActionType == CommandActionType.CheckReach)
+            created.Payload = CheckReachPayload.ForOwner(_pickerContext.CurrentScope);
 
         _editableActions.Add(created);
         RefreshActionLookup();

@@ -486,7 +486,7 @@ public class JsonExportServiceRuntimeExportTests
                 FootprintHeightCells = 1,
                 FootprintOrientation = "E",
                 AuthoredRenderOrder = 1337,
-                AuthoredBaseHeightInRoom = 2,
+                HeightInRoom = 2,
                 IsHeightPinned = true,
                 OccupiedCellIds = ["A.A", "B.A"],
                 OccupancyDerivationSourceEcho = "x=12;y=24;anchor=TopLeft;footprint=2x1;orientation=E;cell=40",
@@ -536,7 +536,8 @@ public class JsonExportServiceRuntimeExportTests
             Assert.Equal(1.5, exportedVariant.GetProperty("imageScale").GetDouble(), 3);
 
             var appearance = exportedObject.GetProperty("appearance");
-            Assert.Equal(2, appearance.GetProperty("authoredBaseHeightInRoom").GetInt32());
+            Assert.Equal(2, appearance.GetProperty("heightInRoom").GetInt32());
+            Assert.False(appearance.TryGetProperty("authoredBaseHeightInRoom", out _));
             Assert.True(appearance.GetProperty("isHeightPinned").GetBoolean());
             var occupiedCells = appearance.GetProperty("occupiedCellIds").EnumerateArray().Select(item => item.GetString()).ToArray();
             Assert.Equal(new[] { "A.A", "B.A" }, occupiedCells);

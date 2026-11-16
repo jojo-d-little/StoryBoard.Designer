@@ -46,6 +46,8 @@ public partial class ObjectImageVariantsDialog : Window
     private string _headingDirection;
     private int _objectHeightUnits;
     private int _heightInRoom;
+    private double? _horizontalReach;
+    private double? _verticalReach;
     private double? _stackScaleStepOverride;
     private double? _minStackScaleOverride;
     private PointLight? _pointLight;
@@ -90,6 +92,8 @@ public partial class ObjectImageVariantsDialog : Window
         _footprintCornerStyle = NormalizeFootprintCornerStyle(initial.FootprintCornerStyle);
         _headingDirection = NormalizeHeadingDirection(initial.HeadingDirection);
         _objectHeightUnits = initial.ObjectHeightUnits < 0 ? 0 : initial.ObjectHeightUnits;
+        _horizontalReach = initial.HorizontalReach;
+        _verticalReach = initial.VerticalReach;
         _heightInRoom = initial.HeightInRoom < 0 ? 0 : initial.HeightInRoom;
         _stackScaleStepOverride = SanitizeOptionalStackScaleStep(initial.StackScaleStepOverride);
         _minStackScaleOverride = SanitizeOptionalMinStackScale(initial.MinStackScaleOverride);
@@ -112,6 +116,8 @@ public partial class ObjectImageVariantsDialog : Window
         SetStringComboSelection(HeadingDirectionComboBox, _headingDirection, "N");
         StackOrderTextBox.Text = _stackOrder.ToString(CultureInfo.InvariantCulture);
         ObjectHeightUnitsTextBox.Text = _objectHeightUnits.ToString(CultureInfo.InvariantCulture);
+        HorizontalReachTextBox.Text = _horizontalReach?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
+        VerticalReachTextBox.Text = _verticalReach?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty;
         HeightInRoomTextBox.Text = _heightInRoom.ToString(CultureInfo.InvariantCulture);
         StackScaleStepOverrideTextBox.Text = FormatOptionalDouble(_stackScaleStepOverride);
         MinStackScaleOverrideTextBox.Text = FormatOptionalDouble(_minStackScaleOverride);
@@ -153,6 +159,10 @@ public partial class ObjectImageVariantsDialog : Window
     public int ObjectHeightUnits => _objectHeightUnits;
 
     public int HeightInRoom => _heightInRoom;
+
+    public double? HorizontalReach => _horizontalReach;
+
+    public double? VerticalReach => _verticalReach;
 
     public double? StackScaleStepOverride => _stackScaleStepOverride;
 
@@ -1354,6 +1364,10 @@ public partial class ObjectImageVariantsDialog : Window
         _footprintHeightCells = parsedFootprintHeight;
         _footprintOrientation = NormalizeCardinalDirection(GetSelectedComboString(FootprintOrientationComboBox, "N"));
         _headingDirection = NormalizeHeadingDirection(GetSelectedComboString(HeadingDirectionComboBox, "N"));
+        if (!TryReadReachDefault(HorizontalReachTextBox, "Horizontal Reach", out var horizontal)
+            || !TryReadReachDefault(VerticalReachTextBox, "Vertical Reach", out var vertical)) return;
+        _horizontalReach = horizontal;
+        _verticalReach = vertical;
         _objectHeightUnits = parsedHeightUnits;
         _heightInRoom = parsedHeightInRoom;
         _stackScaleStepOverride = SanitizeOptionalStackScaleStep(parsedStackScaleStep);
@@ -1375,6 +1389,15 @@ public partial class ObjectImageVariantsDialog : Window
         _imageTransparency = Math.Clamp(value, 0, 1);
         AppearanceThumbnailImage.Opacity = 1 - _imageTransparency;
         GuideImageOverlay.Opacity = 1 - _imageTransparency;
+    }
+
+    private bool TryReadReachDefault(System.Windows.Controls.TextBox input, string label, out double? value)
+    {
+        if (InteractionReachSettings.TryParse(input.Text, out value)) return true;
+        System.Windows.MessageBox.Show(this, $"{label} must be blank or a finite, nonnegative number. Zero permits contact only.", "Object Appearance", MessageBoxButton.OK, MessageBoxImage.Information);
+        input.Focus();
+        input.SelectAll();
+        return false;
     }
 
     private void Cancel_OnClick(object sender, RoutedEventArgs e)

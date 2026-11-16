@@ -58,16 +58,16 @@ public sealed class SampleRoomRenderOrderMigrationGuardrailTests
 
             foreach (var (jsonPath, element) in EnumerateJsonObjects(document.RootElement, "$"))
             {
-                var hasAuthoredBaseHeight = element.TryGetProperty("authoredBaseHeightInRoom", out _);
+                var hasHeightInRoom = element.TryGetProperty("heightInRoom", out _);
                 var hasIsHeightPinned = element.TryGetProperty("isHeightPinned", out _);
 
-                if (hasAuthoredBaseHeight == hasIsHeightPinned)
+                if (hasHeightInRoom == hasIsHeightPinned)
                 {
                     continue;
                 }
 
                 var relativePath = Path.GetRelativePath(samplesRoot, roomFile);
-                failures.Add($"{relativePath} has unpaired height pinning fields at {jsonPath}");
+                failures.Add($"{relativePath} has unpaired height/pinning fields at {jsonPath}");
             }
         }
 

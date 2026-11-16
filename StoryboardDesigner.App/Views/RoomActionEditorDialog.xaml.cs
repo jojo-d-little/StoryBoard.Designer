@@ -55,6 +55,7 @@ public partial class RoomActionEditorDialog : Window
     }
 
     private sealed record CommandContextFieldOption(CommandContextField Field, string Label);
+    private sealed record ReachReferenceChoice(string Value, string Label);
     private sealed record CommandContextBooleanOption(bool Value, string Label);
     private sealed record CommandContextDirectionOption(Direction10 Value, string Label);
 
@@ -626,6 +627,8 @@ public partial class RoomActionEditorDialog : Window
     {
         if (e.PropertyName == nameof(CommandAction.ActionType))
         {
+            if (_workingCopy.ActionType == CommandActionType.CheckReach)
+                _workingCopy.Payload = CheckReachPayload.ForOwner(_pickerContext.CurrentScope);
             // Reinitialize result-code scripts for the newly selected action type.
             _workingCopy.NormalizeOutcomeMapForActionType(_workingCopy.ActionType, preserveUnsupportedTokens: false);
             RefreshCommandContextEditorFromPayload();
@@ -838,6 +841,7 @@ public partial class RoomActionEditorDialog : Window
 
     private void RefreshVisibleEditorPanel()
     {
+        CheckReachEditorPanel.Visibility = Visibility.Collapsed;
         EchoTextEditorPanel.Visibility = Visibility.Collapsed;
         SetPhaseEditorPanel.Visibility = Visibility.Collapsed;
         TriggerParticleEffectEditorPanel.Visibility = Visibility.Collapsed;
@@ -882,6 +886,10 @@ public partial class RoomActionEditorDialog : Window
             case CommandActionType.CheckCommandContext:
                 CheckCommandContextEditorPanel.Visibility = Visibility.Visible;
                 RefreshCommandContextValueEditor();
+                break;
+            case CommandActionType.CheckReach:
+                CheckReachEditorPanel.Visibility = Visibility.Visible;
+                RefreshReachEditor();
                 break;
             case CommandActionType.SetGameProperty:
                 VariableEditorPanel.Visibility = Visibility.Visible;
@@ -1014,6 +1022,7 @@ public partial class RoomActionEditorDialog : Window
             EchoTextEditorPanel.Visibility == Visibility.Visible
             || FlagEditorPanel.Visibility == Visibility.Visible
             || CheckCommandContextEditorPanel.Visibility == Visibility.Visible
+            || CheckReachEditorPanel.Visibility == Visibility.Visible
             || NavigateDirectionPreFlightCheckEditorPanel.Visibility == Visibility.Visible
             || VariableEditorPanel.Visibility == Visibility.Visible
             || PutObjectInContainerEditorPanel.Visibility == Visibility.Visible
@@ -1056,6 +1065,46 @@ public partial class RoomActionEditorDialog : Window
         CommandContextBooleanValueComboBox.SelectedValue = payload.ExpectedBoolean;
         CommandContextDirectionValueComboBox.SelectedValue = payload.ExpectedDirection;
         RefreshCommandContextValueEditor();
+    }
+
+    private void RefreshReachEditor()
+    {
+        var physicalOwner = CheckReachPayload.IsPhysicalOwner(_pickerContext.CurrentScope);
+        var payload = _workingCopy.Payload as CheckReachPayload ?? new CheckReachPayload();
+        var actors = new List<ReachReferenceChoice> { new("CurrentPlayer", "Player") };
+        var targets = new List<ReachReferenceChoice> { new("", "Choose a target…"), new("CurrentPlayer", "Player") };
+        if (physicalOwner) targets.Insert(1, new("ThisObject", "This object (action owner)"));
+        foreach (var choice in _materializeSourceObjectChoices.Where(choice => choice.SourceObject is not null
+                     && choice.ObjectId != Guid.Empty
+                     && CheckReachPayload.IsPhysicalOwner(choice.SourceObject)
+                     && choice.SourceObject.EnumerateSelfAndAncestors().OfType<Room>().Any())
+                     .DistinctBy(choice => choice.ObjectId))
+        {
+            var item = new ReachReferenceChoice(choice.ObjectId.ToString("D"), $"{choice.DisplayName} — {choice.ScopePath}");
+            actors.Add(item);
+            targets.Add(item);
+        }
+        // Preserve broken references so reopening never silently changes the actor or target.
+        if (!actors.Any(item => item.Value == payload.Actor)) actors.Add(new(payload.Actor, $"Unresolved: {payload.Actor}"));
+        if (!targets.Any(item => item.Value == payload.Target)) targets.Add(new(payload.Target, $"Unavailable: {payload.Target}"));
+        ReachActorComboBox.ItemsSource = actors;
+        ReachTargetComboBox.ItemsSource = targets;
+        ReachActorComboBox.SelectedValue = payload.Actor;
+        ReachTargetComboBox.SelectedValue = payload.Target;
+    }
+
+    private bool TryApplyReachEditor()
+    {
+        var actor = ReachActorComboBox.SelectedValue as string;
+        var target = ReachTargetComboBox.SelectedValue as string;
+        if (!CheckReachPayload.IsActorReference(actor) || !CheckReachPayload.IsTargetReference(target)
+            || (target == "ThisObject" && !CheckReachPayload.IsPhysicalOwner(_pickerContext.CurrentScope)))
+        {
+            System.Windows.MessageBox.Show(this, "Choose a reaching actor and a physical target before saving.", "Check Reach", MessageBoxButton.OK, MessageBoxImage.Information);
+            return false;
+        }
+        _workingCopy.Payload = new CheckReachPayload(actor!, target!);
+        return true;
     }
 
     private void RefreshCommandContextValueEditor()
@@ -1148,6 +1197,8 @@ public partial class RoomActionEditorDialog : Window
         {
             return;
         }
+
+        if (_workingCopy.ActionType == CommandActionType.CheckReach && !TryApplyReachEditor()) return;
 
         if (_workingCopy.ActionType is CommandActionType.AddObjectPresentationCue or CommandActionType.RemoveObjectPresentationCue or CommandActionType.ClearObjectPresentationCues)
         {

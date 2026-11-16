@@ -240,7 +240,6 @@ public sealed class MainWindowViewModelImportGlobalsCommandTests
                     HeadingDirection = "S",
                     ObjectHeightUnits = 3,
                     HeightInRoom = 1,
-                    AuthoredBaseHeightInRoom = 2,
                     IsHeightPinned = true,
                     OccupiedCellIds = ["X1Y2", "X2Y2"],
                     OccupancyDerivationSourceEcho = "echo",
@@ -283,7 +282,6 @@ public sealed class MainWindowViewModelImportGlobalsCommandTests
         Assert.Equal("S", imported.HeadingDirection);
         Assert.Equal(3, imported.ObjectHeightUnits);
         Assert.Equal(1, imported.HeightInRoom);
-        Assert.Equal(2, imported.AuthoredBaseHeightInRoom);
         Assert.True(imported.IsHeightPinned);
         Assert.Equal(["X1Y2", "X2Y2"], imported.OccupiedCellIds);
         Assert.Equal("echo", imported.OccupancyDerivationSourceEcho);

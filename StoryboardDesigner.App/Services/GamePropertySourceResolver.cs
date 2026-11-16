@@ -59,6 +59,7 @@ internal static class GamePropertySourceResolver
         return EnumerateOwners(project)
             .SelectMany(owner => owner.AuthoredProperties
                 .Where(property => owner.CatalogKeys.Contains(property.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+                .Where(property => owner.Scope != PropertyResolutionScope.Object || !InteractionReachSettings.IsReachKey(property.Name.Trim()))
                 .Select(property => new CatalogNameCollision(
                     owner.OwnerId,
                     owner.OwnerName,
@@ -106,7 +107,10 @@ internal static class GamePropertySourceResolver
                 .ToList();
             foreach (var descriptor in descriptors)
             {
-                ownerProperties.Add(new GamePropertyDefinition
+                var authoredReach = owner is GameObject && InteractionReachSettings.IsReachKey(descriptor.Key)
+                    ? effectiveProperties.FirstOrDefault(property => string.Equals(property.Name.Trim(), descriptor.Key, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                ownerProperties.Add(authoredReach ?? new GamePropertyDefinition
                 {
                     Name = descriptor.Key,
                     DefaultValue = descriptor.NeutralValue?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,

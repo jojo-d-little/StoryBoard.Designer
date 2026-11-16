@@ -174,6 +174,7 @@ internal static class CommandActionPayloadCoordinator
             CommandActionType.EchoMessage => new EchoPayload(),
             CommandActionType.SetFlag => new SetFlagPayload(string.Empty, false),
             CommandActionType.CheckGameProperty => new CheckGamePropertyPayload(string.Empty, true),
+            CommandActionType.CheckReach => new CheckReachPayload(),
             CommandActionType.CheckCommandContext => new CheckCommandContextPayload(
                 Storyboard.Shared.RuntimeContracts.Enums.CommandContextField.DirectionSpecified,
                 null,
@@ -242,6 +243,7 @@ internal static class CommandActionPayloadCoordinator
             SetFlagPayload setFlag => new SetFlagPayload(setFlag.FlagName, setFlag.FlagValue),
             CheckGamePropertyPayload check => new CheckGamePropertyPayload(check.PropertyName, check.ExpectedValue, check.GamePropertyReference),
             CheckCommandContextPayload check => new CheckCommandContextPayload(check.Field, check.ExpectedBoolean, check.ExpectedDirection),
+            CheckReachPayload check => check with { },
             SetGamePropertyPayload set => new SetGamePropertyPayload(set.PropertyName, set.PropertyValue, set.GamePropertyReference, set.PropertyValueSourceReference),
             SetPhasePayload setPhase => new SetPhasePayload(setPhase.PhaseKey),
             TriggerParticleEffectPayload triggerParticleEffect => new TriggerParticleEffectPayload(
