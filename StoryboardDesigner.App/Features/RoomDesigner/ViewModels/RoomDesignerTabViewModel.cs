@@ -571,10 +571,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             }
 
             _roomGridCellSize = sanitized;
-            foreach (var roomChildObject in RoomChildObjects)
-            {
-                roomChildObject.UpdateGridCellSize(_roomGridCellSize);
-            }
+            BuildRoomChildObjects();
 
             OnPropertyChanged();
             OnPropertyChanged(nameof(EffectiveGridColumns));
@@ -889,7 +886,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             preview.UpdateGridCellSize(_roomGridCellSize);
 
             RoomChildObjects.Add(preview);
-            AddVisibleContainedObjectPreviews(gameObject, preview.DrawOrderZIndex, 1, gameObject.ObjectId);
+            AddVisibleContainedObjectPreviews(preview, preview.DrawOrderZIndex, 1, gameObject.ObjectId);
         }
 
         // Once the author has explicitly arranged the visible room objects, preserve that
@@ -1151,8 +1148,9 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private void AddVisibleContainedObjectPreviews(GameObject parent, int rootDrawOrder, int depth, Guid rootPlacementId)
+    private void AddVisibleContainedObjectPreviews(RoomDesignerPreviewObjectViewModel parentPreview, int rootDrawOrder, int depth, Guid rootPlacementId)
     {
+        var parent = parentPreview.GameObject;
         var effectiveParent = parent.ResolveEffectiveDefinitionOwnedSource(_definitionResolver);
         var children = parent.IsRoomInstance ? effectiveParent.ContainedObjects : parent.ContainedObjects;
         foreach (var child in children)
@@ -1172,11 +1170,11 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             // their placement is inherited from the definition rather than the instance.
             var previewObject = parent.IsRoomInstance
                 ? isStructuralPart
-                    ? CreateLinkedStructuralPartPreview(parent, child, effectiveParent, effectiveChild)
+                    ? CreateLinkedStructuralPartPreview(parentPreview, child, effectiveParent, effectiveChild)
                     : CreateLinkedContainedObjectPreview(parent, child, effectiveChild)
                 : child;
             var structuralPlacement = isStructuralPart && !parent.IsRoomInstance
-                ? ResolveStructuralPartPreviewPlacement(parent, effectiveParent, effectiveChild)
+                ? ResolveStructuralPartPreviewPlacement(parentPreview, effectiveParent, effectiveChild)
                 : (StructuralPartPreviewPlacement?)null;
             if (parent.IsRoomInstance && isStructuralPart)
             {
@@ -1205,7 +1203,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             preview.UpdateGridCellSize(_roomGridCellSize);
             RoomChildObjects.Add(preview);
 
-            AddVisibleContainedObjectPreviews(previewObject, rootDrawOrder, depth + 1, rootPlacementId);
+            AddVisibleContainedObjectPreviews(preview, rootDrawOrder, depth + 1, rootPlacementId);
         }
     }
 
@@ -1234,14 +1232,14 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         };
     }
 
-    private static GameObject CreateLinkedStructuralPartPreview(GameObject parent, GameObject child, GameObject effectiveParent, GameObject effectiveChild)
+    private GameObject CreateLinkedStructuralPartPreview(RoomDesignerPreviewObjectViewModel parentPreview, GameObject child, GameObject effectiveParent, GameObject effectiveChild)
     {
         var authoredPlacement = effectiveChild.Placement ?? new StructuralPartPlacement();
-        var resolvedPlacement = ResolveStructuralPartPreviewPlacement(parent, effectiveParent, effectiveChild);
+        var resolvedPlacement = ResolveStructuralPartPreviewPlacement(parentPreview, effectiveParent, effectiveChild);
 
         return new GameObject
         {
-            ObjectId = CreateDerivedPreviewId(parent.ObjectId, child.ObjectId),
+            ObjectId = CreateDerivedPreviewId(parentPreview.GameObject.ObjectId, child.ObjectId),
             Name = effectiveChild.Name,
             LinkedBaseObjectId = child.ObjectId,
             IsPartOfParent = true,
@@ -1259,8 +1257,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         };
     }
 
-    private static StructuralPartPreviewPlacement ResolveStructuralPartPreviewPlacement(
-        GameObject parent,
+    private StructuralPartPreviewPlacement ResolveStructuralPartPreviewPlacement(
+        RoomDesignerPreviewObjectViewModel parentPreview,
         GameObject effectiveParent,
         GameObject effectiveChild)
     {
@@ -1282,13 +1280,24 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             offsetY *= parentScale;
         }
 
-        var radians = parent.ImageRotationDegrees * Math.PI / 180d;
-        var roomOffsetX = (offsetX * Math.Cos(radians)) - (offsetY * Math.Sin(radians));
-        var roomOffsetY = (offsetX * Math.Sin(radians)) + (offsetY * Math.Cos(radians));
+        // Nest from the concrete parent's composed footprint, never its authored
+        // local position or its fitted bitmap origin. Scale adaptation stays above.
+        var childSize = RoomDesignerPreviewObjectViewModel.ResolveUnrotatedFootprintSize(effectiveChild, _roomGridCellSize);
+        var composed = FoundationRenderablePlacementMath.ComposeChildFootprintPlacement(
+            parentPreview.PositionX,
+            parentPreview.PositionY,
+            parentPreview.RoomRotationDegrees,
+            parentPreview.UnrotatedFootprintWidthPixels,
+            parentPreview.UnrotatedFootprintHeightPixels,
+            offsetX,
+            offsetY,
+            effectiveChild.ImageRotationDegrees,
+            childSize.Width,
+            childSize.Height);
         return new StructuralPartPreviewPlacement(
-            parent.PositionX + roomOffsetX,
-            parent.PositionY + roomOffsetY,
-            parent.ImageRotationDegrees + effectiveChild.ImageRotationDegrees);
+            composed.RoomOriginX,
+            composed.RoomOriginY,
+            composed.AbsoluteRotationDegrees);
     }
 
     private static Guid CreateDerivedPreviewId(Guid parentPlacementId, Guid childDefinitionId)

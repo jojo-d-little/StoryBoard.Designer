@@ -185,7 +185,7 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
     }
 
     // Final image angle shown in room preview: room-authored rotation + variant-local fit rotation.
-    public double ImageRotationDegrees => GameObject.ImageRotationDegrees + _effectiveDefinitionOwnedSource.ResolveImageLocalAlignmentRotationDegrees(SelectedPreviewVariantName);
+    public double ImageRotationDegrees => RoomRotationDegrees + _effectiveDefinitionOwnedSource.ResolveImageLocalAlignmentRotationDegrees(SelectedPreviewVariantName);
 
     public string? StructuralPartOffsetSummary => !GameObject.IsPartOfParent
         ? null
@@ -257,12 +257,12 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
     public double IconLayerPositionY => PositionY + IconLayerOffsetYPixels;
 
     // Footprint dimensions are axis-swapped when orientation/rotation is an odd quarter-turn.
-    public int OrientedFootprintWidthCells => UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, GameObject.ImageRotationDegrees)
+    public int OrientedFootprintWidthCells => UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, RoomRotationDegrees)
         ? ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintHeightCells)
         : ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintWidthCells);
 
     // Footprint dimensions are axis-swapped when orientation/rotation is an odd quarter-turn.
-    public int OrientedFootprintHeightCells => UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, GameObject.ImageRotationDegrees)
+    public int OrientedFootprintHeightCells => UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, RoomRotationDegrees)
         ? ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintWidthCells)
         : ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintHeightCells);
 
@@ -272,15 +272,18 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
 
     // Physical footprint dimensions before the room rotation is applied. The shared
     // placement math rotates this rectangle and rebases its bounds for the image.
-    public double UnrotatedFootprintWidthPixels =>
-        (UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, 0d)
-            ? ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintHeightCells)
-            : ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintWidthCells)) * Math.Max(1, _gridCellSize);
+    public double UnrotatedFootprintWidthPixels => ResolveUnrotatedFootprintSize(_effectiveDefinitionOwnedSource, _gridCellSize).Width;
 
-    public double UnrotatedFootprintHeightPixels =>
-        (UsesSwappedFootprintAxes(_effectiveDefinitionOwnedSource.FootprintOrientation, 0d)
-            ? ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintWidthCells)
-            : ResolveFootprintCellCount(_effectiveDefinitionOwnedSource.FootprintHeightCells)) * Math.Max(1, _gridCellSize);
+    public double UnrotatedFootprintHeightPixels => ResolveUnrotatedFootprintSize(_effectiveDefinitionOwnedSource, _gridCellSize).Height;
+
+    internal static (double Width, double Height) ResolveUnrotatedFootprintSize(GameObject source, int gridCellSize)
+    {
+        var swapped = UsesSwappedFootprintAxes(source.FootprintOrientation, 0d);
+        var cellSize = Math.Max(1, gridCellSize);
+        return (
+            ResolveFootprintCellCount(swapped ? source.FootprintHeightCells : source.FootprintWidthCells) * cellSize,
+            ResolveFootprintCellCount(swapped ? source.FootprintWidthCells : source.FootprintHeightCells) * cellSize);
+    }
 
     public int FootprintLayerZIndex => _drawOrderZIndex * 2;
 
@@ -655,7 +658,7 @@ public sealed class RoomDesignerPreviewObjectViewModel : ViewModelBase, IDisposa
         var rawOffsetX = _effectiveDefinitionOwnedSource.ResolveImageLocalAlignmentOffsetX(SelectedPreviewVariantName);
         var rawOffsetY = _effectiveDefinitionOwnedSource.ResolveImageLocalAlignmentOffsetY(SelectedPreviewVariantName);
         var localRotationDegrees = _effectiveDefinitionOwnedSource.ResolveImageLocalAlignmentRotationDegrees(SelectedPreviewVariantName);
-        var roomRotationDegrees = GameObject.ImageRotationDegrees;
+        var roomRotationDegrees = RoomRotationDegrees;
 
         return FoundationRenderablePlacementMath.ComputeIconLocalOffset(
             roomRotationDegrees,

@@ -204,16 +204,16 @@ public partial class RoomDesignerDirectionImageDialog : Window
             return;
         }
 
-        if (Math.Abs(_slot.OverlayOffsetX) <= 1000
-            && Math.Abs(_slot.OverlayOffsetY) <= 1000
-            && Math.Abs(_slot.OverlayRotationDegrees) <= 1000)
+        if (Math.Abs(_slot.OverlayOffsetX) <= 2000
+            && Math.Abs(_slot.OverlayOffsetY) <= 2000
+            && Math.Abs(_slot.OverlayRotationDegrees) <= 2000)
         {
             return;
         }
 
         System.Windows.MessageBox.Show(
             this,
-            "One or more transform values are over 1000. This is allowed, but verify preview output.",
+            "One or more transform values are over 2000. This is allowed, but verify preview output.",
             "Large Transform Value",
             System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Warning);
