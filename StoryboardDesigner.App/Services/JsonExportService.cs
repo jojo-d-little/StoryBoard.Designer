@@ -4711,7 +4711,8 @@ public sealed class JsonExportService : IJsonExportService
                     point.RenderZOrder,
                     point.IsDefault,
                     point.TraversalConnectionId,
-                    point.FacingOverride))
+                    point.FacingOverride,
+                    point.UseExactPosition))
                 .ToList(),
             EnvironmentType = room.EnvironmentType is { } environmentType && Enum.IsDefined(environmentType)
                 ? environmentType
@@ -6933,7 +6934,8 @@ public sealed class JsonExportService : IJsonExportService
             IsDefault = point.IsDefault,
             TraversalConnectionId = point.TraversalConnectionId,
             RenderZOrder = point.RenderZOrder,
-            FacingOverride = point.FacingOverride
+            FacingOverride = point.FacingOverride,
+            UseExactPosition = point.UseExactPosition
         }).ToList();
     }
 
@@ -6945,7 +6947,8 @@ public sealed class JsonExportService : IJsonExportService
             IsDefault = point.IsDefault,
             TraversalConnectionId = point.TraversalConnectionId,
             RenderZOrder = point.RenderZOrder ?? ResolveRoomSpawnPointRenderZOrder(room, point),
-            FacingOverride = point.FacingOverride
+            FacingOverride = point.FacingOverride,
+            UseExactPosition = point.UseExactPosition
         }).ToList();
 
     private static void ApplyDerivedRoomRenderZOrders(IList<GameObject> roomObjects)

@@ -60,6 +60,31 @@ public sealed class RoomDesignerTabViewModelSpawnPointTests
     }
 
     [Fact]
+    public void ExactSpawnPositionCanBeToggledForSelectedDefaultAndTraversalPoints()
+    {
+        var traversalId = Guid.NewGuid();
+        var room = new Room
+        {
+            SpawnPoints =
+            [
+                new RoomSpawnPoint(120, 564, IsDefault: true),
+                new RoomSpawnPoint(36, 240, TraversalConnectionId: traversalId)
+            ]
+        };
+        var tab = new RoomDesignerTabViewModel(room, 800, 600);
+
+        var defaultPoint = tab.RoomRenderOrderItems.Single(item => item.SpawnPoint?.IsDefault == true);
+        tab.SelectedRoomRenderOrderItem = defaultPoint;
+        tab.SelectedSpawnPointUseExactPosition = true;
+        Assert.True(room.SpawnPoint.UseExactPosition);
+
+        var traversalPoint = tab.RoomRenderOrderItems.Single(item => item.SpawnPoint?.TraversalConnectionId == traversalId);
+        tab.SelectedRoomRenderOrderItem = traversalPoint;
+        tab.SelectedSpawnPointUseExactPosition = true;
+        Assert.True(Assert.Single(room.SpawnPoints, point => point.TraversalConnectionId == traversalId).UseExactPosition);
+    }
+
+    [Fact]
     public void DefaultSpawnPointIsOptInAndCanBeTurnedOff()
     {
         var room = new Room();

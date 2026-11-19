@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="TestData\SpawnAlignment\SpawnPoints.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\StoryboardDesigner.App\StoryboardDesigner.App.csproj" />
   </ItemGroup>
 

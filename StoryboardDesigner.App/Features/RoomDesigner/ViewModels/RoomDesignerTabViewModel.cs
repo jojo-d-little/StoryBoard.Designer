@@ -136,6 +136,17 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public bool SelectedSpawnPointUseExactPosition
+    {
+        get => SelectedRoomRenderOrderItem?.SpawnPoint?.UseExactPosition == true;
+        set
+        {
+            if (SelectedRoomRenderOrderItem?.SpawnPoint is not { } point || point.UseExactPosition == value) return;
+            UpdateSpawnPoint(point, point with { UseExactPosition = value });
+            _onEdited?.Invoke();
+        }
+    }
+
     public IReadOnlyList<RoomDesignerPreviewPlacementComparisonMode> PreviewPlacementComparisonModeOptions { get; } =
     [
         RoomDesignerPreviewPlacementComparisonMode.SharedOnly
@@ -354,6 +365,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSelectedSpawnPoint));
             OnPropertyChanged(nameof(SelectedSpawnPointFacingOverride));
+            OnPropertyChanged(nameof(SelectedSpawnPointUseExactPosition));
             OnPropertyChanged(nameof(SelectedSpawnPointX));
             OnPropertyChanged(nameof(SelectedSpawnPointY));
             _isUpdatingRenderOrderSelection = true;

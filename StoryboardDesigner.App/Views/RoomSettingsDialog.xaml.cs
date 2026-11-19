@@ -63,6 +63,7 @@ public partial class RoomSettingsDialog : Window
         UpdateEffectiveGridSummary();
         PopulateAmbientLighting(initialValues.AmbientLighting);
         DefaultSpawnPointCheckBox.IsChecked = initialValues.SpawnPoint is not null;
+        UseExactSpawnPositionCheckBox.IsChecked = initialValues.SpawnPoint?.UseExactPosition == true;
         SpawnPointXTextBox.Text = (initialValues.SpawnPoint?.X ?? _roomCanvasWidth / 2d).ToString(CultureInfo.InvariantCulture);
         SpawnPointYTextBox.Text = (initialValues.SpawnPoint?.Y ?? _roomCanvasHeight / 2d).ToString(CultureInfo.InvariantCulture);
         EnvironmentTypeComboBox.SelectedItem = initialValues.EnvironmentType.ToString();
@@ -81,7 +82,7 @@ public partial class RoomSettingsDialog : Window
         NormalizeSynonymsText(RoomNameSynonymsTextBox.Text),
         DefaultSpawnPointCheckBox.IsChecked == true
         && TryReadCoordinate(SpawnPointXTextBox.Text, out var spawnX) && TryReadCoordinate(SpawnPointYTextBox.Text, out var spawnY)
-            ? new RoomSpawnPoint(spawnX, spawnY, _spawnPointRenderZOrder)
+            ? new RoomSpawnPoint(spawnX, spawnY, _spawnPointRenderZOrder, UseExactPosition: UseExactSpawnPositionCheckBox.IsChecked == true)
             : null,
         Enum.TryParse<RoomEnvironmentType>(EnvironmentTypeComboBox.SelectedItem as string, out var environmentType) ? environmentType : RoomEnvironmentType.Indoor,
         TryReadPercent(SoundLossOverrideTextBox.Text, out var soundLoss) ? soundLoss : null,

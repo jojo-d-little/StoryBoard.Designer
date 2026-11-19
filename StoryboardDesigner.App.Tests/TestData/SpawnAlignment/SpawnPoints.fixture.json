@@ -1,0 +1,6 @@
+[
+  { "x": 200, "y": 180, "isDefault": false },
+  { "x": 400, "y": 300, "isDefault": true, "useExactPosition": false },
+  { "x": 600, "y": 320, "isDefault": false, "useExactPosition": true },
+  { "x": 36, "y": 564, "isDefault": false, "traversalConnectionId": "40000000-0000-0000-0000-000000000003" }
+]

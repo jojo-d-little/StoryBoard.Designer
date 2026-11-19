@@ -457,6 +457,21 @@
                                                                 </Style>
                                                             </ComboBox.Style>
                                                         </ComboBox>
+                                                        <CheckBox Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                                                  Content="Use exact spawn position"
+                                                                  ToolTip="When unchecked, cardinal arrivals preserve the outgoing sideways position when legal and otherwise fall back to this point. Exact spawns still use normal arrival rules."
+                                                                  IsChecked="{Binding SelectedSpawnPointUseExactPosition, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                                            <CheckBox.Style>
+                                                                <Style TargetType="CheckBox">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelectedSpawnPoint}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </CheckBox.Style>
+                                                        </CheckBox>
                                                     </Grid>
                                                 </Border>
 
