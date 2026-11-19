@@ -163,7 +163,7 @@
 
                         <ListView x:Name="OutcomeEchoEntriesListView"
                                   Grid.Row="2"
-                                  MinHeight="360"
+                                  MinHeight="180"
                                   SelectionChanged="OutcomeEchoEntriesListView_OnSelectionChanged"
                                   MouseDoubleClick="OutcomeEchoEntriesListView_OnMouseDoubleClick">
                             <ListView.View>
@@ -723,6 +723,33 @@
                         <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,2" Content="Browse..." Click="ChooseMoveTargetObject_OnClick" />
                         <Button Grid.Column="2" Margin="6,0,0,0" Padding="10,2" Content="Clear" Click="ClearMoveTargetObject_OnClick" />
                     </Grid>
+                </Grid>
+
+                <Grid x:Name="PushRoomObjectOnGridEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
+                               Text="Push resolves the active player, object and command direction/destination. Leave scenario overrides blank to reuse one generic Push action." />
+                    <TextBlock Grid.Row="1" Text="Actor Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushActorTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: CurrentPlayer or actor UUID." />
+                    <TextBlock Grid.Row="2" Text="Target Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushTargetTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: ThisObject, CurrentPlayer or placed object UUID." />
+                    <TextBlock Grid.Row="3" Text="Direction Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushDirectionTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional direction token." />
+                    <TextBlock Grid.Row="4" Text="Destination Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushDestinationTextBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional adjacent room name/token." />
+                    <TextBlock Grid.Row="5" Text="Distance Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushDistanceTextBox" Grid.Row="5" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional fixed scenario distance; blank uses command distance, then default." />
+                    <TextBlock Grid.Row="6" Text="Default Distance" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="PushDefaultDistanceTextBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,10" ToolTip="Finite fallback when the command omits distance. Defaults to one cell." />
+                    <TextBlock Grid.Row="7" Text="Movement Effect" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="PushMovementEffectTextBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" ToolTip="Optional presentation-effects catalog key." />
+                    <TextBlock Grid.Row="8" Text="Travel Visualization" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="PushTravelVisualizationModeComboBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional travel animation mode; blank uses the runtime default." />
                 </Grid>
 
                 <Grid x:Name="MoveRoomObjectByPointsEditorPanel" Visibility="Collapsed">

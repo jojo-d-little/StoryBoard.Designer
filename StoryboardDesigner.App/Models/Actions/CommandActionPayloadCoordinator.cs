@@ -185,6 +185,7 @@ internal static class CommandActionPayloadCoordinator
             CommandActionType.PutObjectInContainer => new ContainerTransferPayload(string.Empty),
             CommandActionType.RemoveObjectFromContainer => new ContainerTransferPayload(string.Empty),
             CommandActionType.MoveRoomObjectOnGrid => new MoveRoomObjectOnGridPayload(),
+            CommandActionType.PushRoomObjectOnGrid => new PushRoomObjectOnGridPayload(),
             CommandActionType.MoveRoomObjectByPoints => new MoveRoomObjectByPointsPayload(
                 TargetResolutionIntent: "PrimarySelection",
                 AllowPartialMove: false,
@@ -264,6 +265,9 @@ internal static class CommandActionPayloadCoordinator
                 move.MovementEffectKey,
                 move.TravelVisualizationMode,
                 move.TargetObjectId),
+            PushRoomObjectOnGridPayload push => new PushRoomObjectOnGridPayload(
+                push.Actor, push.Target, push.DirectionToken, push.DestinationToken,
+                push.DistanceInCells, push.DefaultDistanceInCells, push.MovementEffectKey, push.TravelVisualizationMode),
             MoveRoomObjectByPointsPayload moveByPoints => new MoveRoomObjectByPointsPayload(
                 moveByPoints.TargetResolutionIntent,
                 moveByPoints.AllowPartialMove,
@@ -630,6 +634,7 @@ internal static class CommandActionPayloadCoordinator
             TriggerParticleEffectPayload => TriggerParticleEffectProjectionProperties,
             ContainerTransferPayload => ContainerProjectionProperties,
             MoveRoomObjectOnGridPayload => MoveProjectionProperties,
+            PushRoomObjectOnGridPayload => [],
             MoveRoomObjectByPointsPayload => MoveByPointsProjectionProperties,
             RotateRoomObjectOnGridPayload => RotateProjectionProperties,
             StackRoomObjectOnAnotherPayload => StackProjectionProperties,

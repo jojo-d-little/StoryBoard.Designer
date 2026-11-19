@@ -3023,6 +3023,7 @@ public sealed class JsonExportService : IJsonExportService
         var moveByPointsPayload = ActionPayloadAccessors.GetMoveRoomObjectByPointsPayload(action);
         var rotatePayload = ActionPayloadAccessors.GetRotateRoomObjectOnGridPayload(action);
         var stackPayload = ActionPayloadAccessors.GetStackRoomObjectOnAnotherPayload(action);
+        var pushPayload = ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(action);
         var setActivePayload = ActionPayloadAccessors.GetSetActiveRoomObjectPayload(action);
         var selectByPointPayload = ActionPayloadAccessors.GetSelectRoomObjectByPointPayload(action);
         var clearActivePayload = ActionPayloadAccessors.GetClearActiveRoomObjectsPayload(action);
@@ -3060,6 +3061,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.CancelSequence => BuildCancelSequencePayloadElement(cancelSequenceId),
                 CommandActionType.MaterializeObjectCopy => BuildMaterializeObjectCopyPayloadElement(materializeSourceObjectId),
                 CommandActionType.MoveRoomObjectOnGrid => BuildMoveRoomObjectOnGridPayloadElement(movePayload),
+                CommandActionType.PushRoomObjectOnGrid => BuildPushRoomObjectOnGridPayloadElement(pushPayload),
                 CommandActionType.MoveRoomObjectByPoints => BuildMoveRoomObjectByPointsPayloadElement(moveByPointsPayload),
                 CommandActionType.RotateRoomObjectOnGrid => BuildRotateRoomObjectOnGridPayloadElement(rotatePayload),
                 CommandActionType.StackRoomObjectOnAnother => BuildStackRoomObjectOnAnotherPayloadElement(stackPayload),
@@ -3241,6 +3243,14 @@ public sealed class JsonExportService : IJsonExportService
                 moveAllowJumpOverFromPayload.GetValueOrDefault(false),
                 moveTravelMode,
                 moveTargetObjectIdFromPayload);
+        }
+
+        if (model.ActionType == CommandActionType.PushRoomObjectOnGrid
+            && action.Payload is ProjectPushRoomObjectOnGridActionPayloadDto pushPayload)
+        {
+            ActionPayloadAccessors.SetPushRoomObjectOnGrid(model, pushPayload.Actor, pushPayload.Target,
+                pushPayload.DirectionToken, pushPayload.DestinationToken, pushPayload.DistanceInCells,
+                pushPayload.DefaultDistanceInCells.GetValueOrDefault(1), pushPayload.MovementEffectKey, pushPayload.TravelVisualizationMode);
         }
 
         if (model.ActionType == CommandActionType.RotateRoomObjectOnGrid)
@@ -7624,6 +7634,7 @@ public sealed class JsonExportService : IJsonExportService
         var compositeByPartsPayload = ActionPayloadAccessors.GetCompositeByPartsPayload(action);
         var breakCompositePayload = ActionPayloadAccessors.GetBreakCompositePayload(action);
         var movePayload = ActionPayloadAccessors.GetMoveRoomObjectOnGridPayload(action);
+        var pushPayload = ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(action);
         var moveByPointsPayload = ActionPayloadAccessors.GetMoveRoomObjectByPointsPayload(action);
         var rotatePayload = ActionPayloadAccessors.GetRotateRoomObjectOnGridPayload(action);
         var stackPayload = ActionPayloadAccessors.GetStackRoomObjectOnAnotherPayload(action);
@@ -7663,6 +7674,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.CancelSequence => BuildCleanCancelSequencePayloadElement(cancelSequenceId),
                 CommandActionType.MaterializeObjectCopy => BuildCleanMaterializeObjectCopyPayloadElement(materializeSourceObjectId),
                 CommandActionType.MoveRoomObjectOnGrid => BuildCleanMoveRoomObjectOnGridPayloadElement(movePayload),
+                CommandActionType.PushRoomObjectOnGrid => BuildCleanPushRoomObjectOnGridPayloadElement(pushPayload),
                 CommandActionType.MoveRoomObjectByPoints => BuildCleanMoveRoomObjectByPointsPayloadElement(moveByPointsPayload),
                 CommandActionType.RotateRoomObjectOnGrid => BuildCleanRotateRoomObjectOnGridPayloadElement(rotatePayload),
                 CommandActionType.StackRoomObjectOnAnother => BuildCleanStackRoomObjectOnAnotherPayloadElement(stackPayload),
@@ -8444,6 +8456,21 @@ public sealed class JsonExportService : IJsonExportService
         };
     }
 
+    private static ProjectCommandActionPayloadBaseDto BuildPushRoomObjectOnGridPayloadElement(PushRoomObjectOnGridPayload payload)
+    {
+        return new ProjectPushRoomObjectOnGridActionPayloadDto
+        {
+            Actor = payload.Actor,
+            Target = payload.Target,
+            DirectionToken = payload.DirectionToken,
+            DestinationToken = payload.DestinationToken,
+            DistanceInCells = payload.DistanceInCells,
+            DefaultDistanceInCells = payload.DefaultDistanceInCells,
+            MovementEffectKey = payload.MovementEffectKey,
+            TravelVisualizationMode = payload.TravelVisualizationMode
+        };
+    }
+
     private static ProjectCommandActionPayloadBaseDto BuildMoveRoomObjectByPointsPayloadElement(MoveRoomObjectByPointsPayload movePayload)
     {
         return new ProjectMoveRoomObjectByPointsActionPayloadDto
@@ -8905,6 +8932,21 @@ public sealed class JsonExportService : IJsonExportService
             MovementEffectKey = movePayload.MovementEffectKey,
             TravelVisualizationMode = movePayload.TravelVisualizationMode,
             TargetObjectId = movePayload.TargetObjectId
+        };
+    }
+
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanPushRoomObjectOnGridPayloadElement(PushRoomObjectOnGridPayload payload)
+    {
+        return new RuntimePushRoomObjectOnGridActionPayloadDto
+        {
+            Actor = payload.Actor,
+            Target = payload.Target,
+            DirectionToken = payload.DirectionToken,
+            DestinationToken = payload.DestinationToken,
+            DistanceInCells = payload.DistanceInCells,
+            DefaultDistanceInCells = payload.DefaultDistanceInCells,
+            MovementEffectKey = payload.MovementEffectKey,
+            TravelVisualizationMode = payload.TravelVisualizationMode
         };
     }
 

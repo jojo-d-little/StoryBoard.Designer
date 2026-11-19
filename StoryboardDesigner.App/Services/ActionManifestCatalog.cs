@@ -88,8 +88,15 @@ internal static class ActionManifestCatalog
             .ThenBy(static suggestion => suggestion.Key, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    internal static IReadOnlyList<string> GetOutputVariableTokens(object actionType) =>
-        GetAction(actionType.ToString() ?? string.Empty).OutputVariables.SelectMany(static output =>
+    internal static IReadOnlyList<string> GetOutputVariableTokens(object actionType)
+    {
+        var actionTypeName = actionType.ToString() ?? string.Empty;
+        if (!Manifest.Value.Actions.TryGetValue(actionTypeName, out var definition))
+        {
+            return Array.Empty<string>();
+        }
+
+        return definition.OutputVariables.SelectMany(static output =>
         {
             var key = $"currentAction.{output.ActionOutputVariableKey}";
             var tokens = new List<string> { key };
@@ -105,9 +112,15 @@ internal static class ActionManifestCatalog
 
             return tokens;
         }).OrderBy(static token => token, StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
-    internal static IReadOnlyList<ActionManifestResultCode> GetSupportedResultCodes(object actionType) =>
-        GetAction(actionType.ToString() ?? string.Empty).ResultCodes;
+    internal static IReadOnlyList<ActionManifestResultCode> GetSupportedResultCodes(object actionType)
+    {
+        var actionTypeName = actionType.ToString() ?? string.Empty;
+        return Manifest.Value.Actions.TryGetValue(actionTypeName, out var definition)
+            ? definition.ResultCodes
+            : Array.Empty<ActionManifestResultCode>();
+    }
 
     internal static bool TryGetDescriptor(object actionType, string token, out ActionManifestResultCode descriptor)
     {

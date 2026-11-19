@@ -436,6 +436,7 @@ public partial class RoomActionEditorDialog : Window
         MoveMovementEffectKeyComboBox.ItemsSource = configuredMovementEffects;
         MoveMovementEffectKeyComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
         MoveTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
+        PushTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
         MoveByPointsTargetResolutionIntentComboBox.ItemsSource = MoveByPointsTargetResolutionIntentChoices;
         RotateModeComboBox.ItemsSource = Enum.GetValues<RoomObjectRotationMode>();
         RotateFacingDirectionComboBox.ItemsSource = BuildRotateFacingDirectionChoices();
@@ -851,6 +852,7 @@ public partial class RoomActionEditorDialog : Window
         VariableEditorPanel.Visibility = Visibility.Collapsed;
         PutObjectInContainerEditorPanel.Visibility = Visibility.Collapsed;
         MoveRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
+        PushRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
         MoveRoomObjectByPointsEditorPanel.Visibility = Visibility.Collapsed;
         RotateRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
         StackRoomObjectOnAnotherEditorPanel.Visibility = Visibility.Collapsed;
@@ -910,6 +912,10 @@ public partial class RoomActionEditorDialog : Window
                 break;
             case CommandActionType.MoveRoomObjectOnGrid:
                 MoveRoomObjectOnGridEditorPanel.Visibility = Visibility.Visible;
+                break;
+            case CommandActionType.PushRoomObjectOnGrid:
+                LoadPushRoomObjectOnGridEditorInputs();
+                PushRoomObjectOnGridEditorPanel.Visibility = Visibility.Visible;
                 break;
             case CommandActionType.MoveRoomObjectByPoints:
                 LoadMoveByPointsEditorInputs();
@@ -1027,6 +1033,7 @@ public partial class RoomActionEditorDialog : Window
             || VariableEditorPanel.Visibility == Visibility.Visible
             || PutObjectInContainerEditorPanel.Visibility == Visibility.Visible
             || MoveRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
+            || PushRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
             || MoveRoomObjectByPointsEditorPanel.Visibility == Visibility.Visible
             || RotateRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
             || StackRoomObjectOnAnotherEditorPanel.Visibility == Visibility.Visible
@@ -1314,6 +1321,12 @@ public partial class RoomActionEditorDialog : Window
             return;
         }
 
+        if (_workingCopy.ActionType == CommandActionType.PushRoomObjectOnGrid
+            && !TryApplyPushRoomObjectOnGridInputs())
+        {
+            return;
+        }
+
         if (_workingCopy.ActionType == CommandActionType.MoveRoomObjectByPoints
             && !TryApplyMoveRoomObjectByPointsInputs())
         {
@@ -1335,6 +1348,7 @@ public partial class RoomActionEditorDialog : Window
         var movementEffectKey = _workingCopy.ActionType switch
         {
             CommandActionType.MoveRoomObjectOnGrid or CommandActionType.MoveRoomObjectByPoints => _workingCopy.MoveMovementEffectKey,
+            CommandActionType.PushRoomObjectOnGrid => ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(_workingCopy).MovementEffectKey,
             CommandActionType.RotateRoomObjectOnGrid => _workingCopy.RotateMovementEffectKey,
             CommandActionType.StackRoomObjectOnAnother => _workingCopy.StackMovementEffectKey,
             _ => null
@@ -1461,6 +1475,11 @@ public partial class RoomActionEditorDialog : Window
             _workingCopy.MoveAllowJumpOver,
             _workingCopy.MoveTravelVisualizationMode,
             _workingCopy.MoveTargetObjectId);
+        var workingPushPayload = ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(_workingCopy);
+        ActionPayloadAccessors.SetPushRoomObjectOnGrid(
+            _sourceAction, workingPushPayload.Actor, workingPushPayload.Target, workingPushPayload.DirectionToken,
+            workingPushPayload.DestinationToken, workingPushPayload.DistanceInCells, workingPushPayload.DefaultDistanceInCells,
+            workingPushPayload.MovementEffectKey, workingPushPayload.TravelVisualizationMode);
         ActionPayloadAccessors.SetMoveRoomObjectByPoints(
             _sourceAction,
             workingMoveByPointsPayload.TargetResolutionIntent,
@@ -2128,6 +2147,75 @@ public partial class RoomActionEditorDialog : Window
         ActionPayloadAccessors.SetClearRoomObjectSelections(_workingCopy, clearScope);
         return true;
     }
+
+    private void LoadPushRoomObjectOnGridEditorInputs()
+    {
+        var payload = ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(_workingCopy);
+        PushActorTextBox.Text = payload.Actor ?? string.Empty;
+        PushTargetTextBox.Text = payload.Target ?? string.Empty;
+        PushDirectionTextBox.Text = payload.DirectionToken ?? string.Empty;
+        PushDestinationTextBox.Text = payload.DestinationToken ?? string.Empty;
+        PushDistanceTextBox.Text = payload.DistanceInCells?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        PushDefaultDistanceTextBox.Text = payload.DefaultDistanceInCells.ToString(CultureInfo.InvariantCulture);
+        PushMovementEffectTextBox.Text = payload.MovementEffectKey ?? string.Empty;
+        PushTravelVisualizationModeComboBox.SelectedItem = payload.TravelVisualizationMode;
+    }
+
+    private bool TryApplyPushRoomObjectOnGridInputs()
+    {
+        var actor = NormalizeOptional(PushActorTextBox.Text);
+        if (actor is not null && !string.Equals(actor, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(actor, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Actor override must be CurrentPlayer or an actor UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            PushActorTextBox.Focus();
+            return false;
+        }
+
+        var target = NormalizeOptional(PushTargetTextBox.Text);
+        if (target is not null && !string.Equals(target, "ThisObject", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(target, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(target, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Target override must be ThisObject, CurrentPlayer or a placed object UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            PushTargetTextBox.Focus();
+            return false;
+        }
+
+        int? requestedDistance = null;
+        var distanceText = PushDistanceTextBox.Text?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(distanceText))
+        {
+            if (!int.TryParse(distanceText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedDistance) || parsedDistance < 1)
+            {
+                System.Windows.MessageBox.Show(this, "Distance override must be a whole number greater than or equal to 1, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+                PushDistanceTextBox.Focus();
+                PushDistanceTextBox.SelectAll();
+                return false;
+            }
+            requestedDistance = parsedDistance;
+        }
+
+        if (!int.TryParse(PushDefaultDistanceTextBox.Text?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var defaultDistance) || defaultDistance < 1)
+        {
+            System.Windows.MessageBox.Show(this, "Default distance must be a whole number greater than or equal to 1.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            PushDefaultDistanceTextBox.Focus();
+            PushDefaultDistanceTextBox.SelectAll();
+            return false;
+        }
+
+        ActionPayloadAccessors.SetPushRoomObjectOnGrid(
+            _workingCopy, actor, target, NormalizeOptional(PushDirectionTextBox.Text),
+            NormalizeOptional(PushDestinationTextBox.Text), requestedDistance, defaultDistance,
+            NormalizeOptional(PushMovementEffectTextBox.Text),
+            PushTravelVisualizationModeComboBox.SelectedItem is MovementTravelVisualizationMode selectedTravelMode
+                ? selectedTravelMode
+                : null);
+        return true;
+    }
+
+    private static string? NormalizeOptional(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private bool TryApplyMoveRoomObjectOnGridInputs()
     {

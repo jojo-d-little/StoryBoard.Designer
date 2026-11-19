@@ -1,10 +1,11 @@
 using StoryboardDesigner.App.Models;
+using StoryboardDesigner.App.Services;
 
 namespace StoryboardDesigner.App.ViewModels;
 
 public static class CommandActionTypeValues
 {
-    public static IReadOnlyList<CommandActionType> All { get; } =
+    public static IReadOnlyList<CommandActionType> All { get; } = AddConfiguredPushAction(
     [
         CommandActionType.LinkedActions,
         CommandActionType.Synonym,
@@ -51,9 +52,9 @@ public static class CommandActionTypeValues
         CommandActionType.BuildCompositeByTarget,
         CommandActionType.BuildCompositeByParts,
         CommandActionType.BreakCompositeItem
-    ];
+    ]);
 
-    public static IReadOnlyList<CommandActionType> LinkedFlowAllowed { get; } =
+    public static IReadOnlyList<CommandActionType> LinkedFlowAllowed { get; } = AddConfiguredPushAction(
     [
         CommandActionType.LinkedActions,
         CommandActionType.EchoMessage,
@@ -99,5 +100,19 @@ public static class CommandActionTypeValues
         CommandActionType.BuildCompositeByTarget,
         CommandActionType.BuildCompositeByParts,
         CommandActionType.BreakCompositeItem
-    ];
+    ]);
+
+    private static IReadOnlyList<CommandActionType> AddConfiguredPushAction(IReadOnlyList<CommandActionType> values)
+    {
+        if (!ActionManifestCatalog.Actions.Any(definition =>
+            string.Equals(definition.ActionType, nameof(CommandActionType.PushRoomObjectOnGrid), StringComparison.OrdinalIgnoreCase)))
+        {
+            return values;
+        }
+
+        var result = values.ToList();
+        var moveIndex = result.IndexOf(CommandActionType.MoveRoomObjectOnGrid);
+        result.Insert(moveIndex < 0 ? result.Count : moveIndex + 1, CommandActionType.PushRoomObjectOnGrid);
+        return result;
+    }
 }

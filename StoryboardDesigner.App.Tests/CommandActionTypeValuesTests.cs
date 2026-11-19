@@ -12,6 +12,13 @@ public sealed class CommandActionTypeValuesTests
     }
 
     [Fact]
+    public void DeliveredPushAction_IsAvailableForInlineAndLinkedActions()
+    {
+        Assert.Contains(CommandActionType.PushRoomObjectOnGrid, CommandActionTypeValues.All);
+        Assert.Contains(CommandActionType.PushRoomObjectOnGrid, CommandActionTypeValues.LinkedFlowAllowed);
+    }
+
+    [Fact]
     public void All_IncludesNavigateToAdjacent()
     {
         Assert.Contains(CommandActionType.NavigateToAdjacent, CommandActionTypeValues.All);

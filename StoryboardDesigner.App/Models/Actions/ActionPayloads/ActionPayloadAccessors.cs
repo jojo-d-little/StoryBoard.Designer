@@ -326,6 +326,19 @@ public static class ActionPayloadAccessors
             TravelVisualizationMode: action.MoveTravelVisualizationMode);
     }
 
+    public static PushRoomObjectOnGridPayload GetPushRoomObjectOnGridPayload(CommandAction action) =>
+        action.Payload is PushRoomObjectOnGridPayload payload ? payload : new PushRoomObjectOnGridPayload();
+
+    public static void SetPushRoomObjectOnGrid(
+        CommandAction action, string? actor, string? target, string? directionToken,
+        string? destinationToken, int? distanceInCells, int defaultDistanceInCells,
+        string? movementEffectKey, MovementTravelVisualizationMode? travelVisualizationMode)
+    {
+        if (action.ActionType != CommandActionType.PushRoomObjectOnGrid) return;
+        action.Payload = new PushRoomObjectOnGridPayload(actor, target, directionToken, destinationToken,
+            distanceInCells, defaultDistanceInCells, movementEffectKey, travelVisualizationMode);
+    }
+
     public static RotateRoomObjectOnGridPayload GetRotateRoomObjectOnGridPayload(CommandAction action)
     {
         if (action.Payload is RotateRoomObjectOnGridPayload payload)
