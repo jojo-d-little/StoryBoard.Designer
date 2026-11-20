@@ -17,6 +17,9 @@ public partial class GameObjectSettingsDialog : Window
     private readonly IReadOnlyList<SoundEffectChoiceItem> _soundEffectChoices;
     private readonly GamePropertyPickerContext? _soundEmitterActivationPickerContext;
     private List<ObjectSoundEmitter> _soundEmitters;
+    private List<CarryAttachmentPoint> _carryAttachmentPoints = new();
+    private List<CarryAttachmentDirection> _carryAttachmentDirections = new();
+    private List<CarryGripPoint> _carryGripPoints = new();
     private ParticleEffectAttachment? _particleEffect;
     private bool _isPartOfParent;
     private bool _isInitializingStructuralPartUi = true;
@@ -129,6 +132,9 @@ public partial class GameObjectSettingsDialog : Window
         _soundEffectChoices = initialValues.SoundEffectChoices ?? Array.Empty<SoundEffectChoiceItem>();
         _soundEmitterActivationPickerContext = initialValues.SoundEmitterActivationPickerContext;
         _soundEmitters = CloneSoundEmitters(initialValues.SoundEmitters);
+        _carryAttachmentPoints = CloneCarryAttachmentPoints(initialValues.CarryAttachmentPoints);
+        _carryAttachmentDirections = CloneCarryAttachmentDirections(initialValues.CarryAttachmentDirections);
+        _carryGripPoints = CloneCarryGripPoints(initialValues.CarryGripPoints);
         _particleEffect = CloneParticleEffect(initialValues.ParticleEffect);
         _particleEffectVariablePickerContext = initialValues.ParticleEffectVariablePickerContext;
         _particleEffectNewComputedVariableFactory = initialValues.ParticleEffectNewComputedVariableFactory;
@@ -323,7 +329,10 @@ public partial class GameObjectSettingsDialog : Window
                 ParticleEffectVariablePickerContext: _particleEffectVariablePickerContext,
                 ParticleEffectNewComputedVariableFactory: _particleEffectNewComputedVariableFactory,
                 ParticleEffectNewVariables: _particleEffectNewVariables.Select(CloneGameProperty).ToList(),
-                StructuralPartPlacements: CloneStructuralPartPlacements(_structuralPartPlacements));
+                StructuralPartPlacements: CloneStructuralPartPlacements(_structuralPartPlacements),
+                CarryAttachmentPoints: CloneCarryAttachmentPoints(_carryAttachmentPoints),
+                CarryAttachmentDirections: CloneCarryAttachmentDirections(_carryAttachmentDirections),
+                CarryGripPoints: CloneCarryGripPoints(_carryGripPoints));
         }
     }
 
@@ -434,7 +443,10 @@ public partial class GameObjectSettingsDialog : Window
             StructuralPartRenderOrderIsReadOnly: LinkedEditNoticeBorder.Visibility == Visibility.Visible
                 || _structuralPartPlacements.Any(static item => item.IsLinkedInstance
                     && item.Placement.Mode == StructuralPartPlacementKind.ParentRelative),
-            ImageTransparency: _imageTransparency))
+            ImageTransparency: _imageTransparency,
+            CarryAttachmentPoints: _carryAttachmentPoints,
+            CarryAttachmentDirections: _carryAttachmentDirections,
+            CarryGripPoints: _carryGripPoints))
         {
             Owner = this
         };
@@ -445,6 +457,9 @@ public partial class GameObjectSettingsDialog : Window
         }
 
         _imageVariants = NormalizeImageVariants(dialog.ImageVariants, _fullImagePath);
+        _carryAttachmentPoints = CloneCarryAttachmentPoints(dialog.CarryAttachmentPoints);
+        _carryAttachmentDirections = CloneCarryAttachmentDirections(dialog.CarryAttachmentDirections);
+        _carryGripPoints = CloneCarryGripPoints(dialog.CarryGripPoints);
         _imageTransparency = dialog.ImageTransparency;
         _imageVariantChooserScript = dialog.ImageVariantChooserScript;
         _imageRotationDegrees = dialog.ImageRotationDegrees;
@@ -475,6 +490,35 @@ public partial class GameObjectSettingsDialog : Window
         _fullImagePath = ResolveDefaultVariantPath(_imageVariants, _fullImagePath);
         RefreshImageSummaryAndValidationHint();
     }
+
+    private static List<CarryAttachmentPoint> CloneCarryAttachmentPoints(IEnumerable<CarryAttachmentPoint>? source) =>
+        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx
+        }).ToList();
+
+    private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
+        (source ?? Array.Empty<CarryAttachmentDirection>()).Select(item => new CarryAttachmentDirection
+        {
+            Id = item.Id,
+            Name = item.Name,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
+
+    private static List<CarryGripPoint> CloneCarryGripPoints(IEnumerable<CarryGripPoint>? source) =>
+        (source ?? Array.Empty<CarryGripPoint>()).Select(item => new CarryGripPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
 
     private void ManageSoundEffectsButton_OnClick(object sender, RoutedEventArgs e)
     {

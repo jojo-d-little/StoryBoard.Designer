@@ -30,6 +30,9 @@ public partial class ObjectImageVariantsDialog : Window
     private double _imageTransparency;
     private readonly List<ObjectImageVariant> _imageVariants;
     private readonly List<StructuralPartPlacementEditItem> _structuralPartPlacements;
+    private List<CarryAttachmentPoint> _carryAttachmentPoints;
+    private List<CarryAttachmentDirection> _carryAttachmentDirections;
+    private List<CarryGripPoint> _carryGripPoints;
     private readonly string _structuralPartRenderOrderParentName;
     private readonly bool _structuralPartRenderOrderIsReadOnly;
     private readonly IReadOnlyList<string> _chooserReferenceTokens;
@@ -76,6 +79,9 @@ public partial class ObjectImageVariantsDialog : Window
             : 0;
         _imageVariants = NormalizeImageVariants(initial.ImageVariants);
         _structuralPartPlacements = CloneStructuralPartPlacements(initial.StructuralPartPlacements);
+        _carryAttachmentPoints = CloneCarryAttachmentPoints(initial.CarryAttachmentPoints);
+        _carryAttachmentDirections = CloneCarryAttachmentDirections(initial.CarryAttachmentDirections);
+        _carryGripPoints = CloneCarryGripPoints(initial.CarryGripPoints);
         _structuralPartRenderOrderParentName = initial.StructuralPartRenderOrderParentName;
         _structuralPartRenderOrderIsReadOnly = initial.StructuralPartRenderOrderIsReadOnly;
         _chooserReferenceTokens = initial.ImageVariantChooserReferenceTokens ?? Array.Empty<string>();
@@ -175,6 +181,41 @@ public partial class ObjectImageVariantsDialog : Window
     public IReadOnlyList<GamePropertyDefinition> ParticleEffectNewVariables => _particleEffectNewVariables;
 
     public IReadOnlyList<StructuralPartPlacementEditItem> StructuralPartPlacements => CloneStructuralPartPlacements(_structuralPartPlacements);
+
+    public IReadOnlyList<CarryAttachmentPoint> CarryAttachmentPoints => CloneCarryAttachmentPoints(_carryAttachmentPoints);
+
+    public IReadOnlyList<CarryAttachmentDirection> CarryAttachmentDirections => CloneCarryAttachmentDirections(_carryAttachmentDirections);
+
+    public IReadOnlyList<CarryGripPoint> CarryGripPoints => CloneCarryGripPoints(_carryGripPoints);
+
+    private static List<CarryAttachmentPoint> CloneCarryAttachmentPoints(IEnumerable<CarryAttachmentPoint>? source) =>
+        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx
+        }).ToList();
+
+    private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
+        (source ?? Array.Empty<CarryAttachmentDirection>()).Select(item => new CarryAttachmentDirection
+        {
+            Id = item.Id,
+            Name = item.Name,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
+
+    private static List<CarryGripPoint> CloneCarryGripPoints(IEnumerable<CarryGripPoint>? source) =>
+        (source ?? Array.Empty<CarryGripPoint>()).Select(item => new CarryGripPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
 
     public LightOcclusion? LightOcclusion => LightingModelCloner.CloneLightOcclusion(_lightOcclusion);
 
@@ -710,7 +751,10 @@ public partial class ObjectImageVariantsDialog : Window
             },
             _structuralPartPlacements,
             _structuralPartRenderOrderParentName,
-            _structuralPartRenderOrderIsReadOnly)
+            _structuralPartRenderOrderIsReadOnly,
+            _carryAttachmentPoints,
+            _carryAttachmentDirections,
+            _carryGripPoints)
         {
             Owner = this
         };
@@ -719,6 +763,9 @@ public partial class ObjectImageVariantsDialog : Window
         {
             _structuralPartPlacements.Clear();
             _structuralPartPlacements.AddRange(CloneStructuralPartPlacements(dialog.StructuralPartPlacements));
+            _carryAttachmentPoints = CloneCarryAttachmentPoints(dialog.CarryAttachmentPoints);
+            _carryAttachmentDirections = CloneCarryAttachmentDirections(dialog.CarryAttachmentDirections);
+            _carryGripPoints = CloneCarryGripPoints(dialog.CarryGripPoints);
             RefreshVariantList(selected.VariantName);
             RefreshGuidePreview();
         };

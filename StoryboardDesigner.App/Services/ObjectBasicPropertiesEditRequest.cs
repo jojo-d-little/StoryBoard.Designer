@@ -103,7 +103,10 @@ public sealed record ObjectBasicPropertiesEditRequest(
     IReadOnlyList<GamePropertyDefinition>? ParticleEffectNewVariables = null,
     IReadOnlyList<StructuralPartPlacementEditItem>? StructuralPartPlacements = null,
     double? HorizontalReach = null,
-    double? VerticalReach = null)
+    double? VerticalReach = null,
+    IReadOnlyList<CarryAttachmentPoint>? CarryAttachmentPoints = null,
+    IReadOnlyList<CarryAttachmentDirection>? CarryAttachmentDirections = null,
+    IReadOnlyList<CarryGripPoint>? CarryGripPoints = null)
 {
     /// <summary>Optional Base horizontal default; instance overrides use ordinary game properties.</summary>
     public double? HorizontalReach { get; init; } = HorizontalReach;

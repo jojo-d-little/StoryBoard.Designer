@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Content Include="TestData\SpawnAlignment\SpawnPoints.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TestData\CarryObjectPortal08\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

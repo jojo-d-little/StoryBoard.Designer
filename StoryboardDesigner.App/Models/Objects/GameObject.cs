@@ -1154,6 +1154,9 @@ public sealed class GameObject : ScopeNodeBase, INotifyPropertyChanged
             OnPropertyChanged();
         }
     }
+    public List<CarryAttachmentPoint> CarryAttachmentPoints { get; set; } = new();
+    public List<CarryAttachmentDirection> CarryAttachmentDirections { get; set; } = new();
+    public List<CarryGripPoint> CarryGripPoints { get; set; } = new();
     public List<GameObject> ContainedObjects { get; set; } = new();
 
     public ObjectImageVariant? ResolveDefaultImageVariant()

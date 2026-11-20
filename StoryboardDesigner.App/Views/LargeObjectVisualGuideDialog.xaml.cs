@@ -28,6 +28,9 @@ public partial class LargeObjectVisualGuideDialog : Window
     private readonly ObservableCollection<StructuralPartRenderOrderEntry> _structuralPartRenderOrder = new();
     private readonly string _parentObjectName;
     private readonly bool _structuralPartRenderOrderIsReadOnly;
+    private readonly List<CarryAttachmentPoint> _carryAttachmentPoints;
+    private readonly List<CarryAttachmentDirection> _carryAttachmentDirections;
+    private readonly List<CarryGripPoint> _carryGripPoints;
     private bool _hasEditedStructuralPartRenderOrder;
     private StructuralPartPlacementEditItem? _selectedStructuralPartPlacement;
     private bool _isDraggingStructuralPart;
@@ -38,6 +41,9 @@ public partial class LargeObjectVisualGuideDialog : Window
     private int _gridRows;
     private bool _isRefreshingEditors;
     private bool _isDialogInitialized;
+    private const int PositioningTabIndex = 0;
+    private const int GripAttachmentsTabIndex = 1;
+    private static readonly string CarryDiagnosticsPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "StoryboardDesigner.CarryPlacementDiagnostics.log");
 
     public LargeObjectVisualGuideDialog(
         ObjectImageVariant variant,
@@ -55,7 +61,10 @@ public partial class LargeObjectVisualGuideDialog : Window
         Action<PointLight?>? onPointLightChanged = null,
         IReadOnlyList<StructuralPartPlacementEditItem>? structuralPartPlacements = null,
         string parentObjectName = "Parent",
-        bool structuralPartRenderOrderIsReadOnly = false)
+        bool structuralPartRenderOrderIsReadOnly = false,
+        IEnumerable<CarryAttachmentPoint>? carryAttachmentPoints = null,
+        IEnumerable<CarryAttachmentDirection>? carryAttachmentDirections = null,
+        IEnumerable<CarryGripPoint>? carryGripPoints = null)
     {
         InitializeComponent();
         _variant = variant;
@@ -72,11 +81,17 @@ public partial class LargeObjectVisualGuideDialog : Window
         _structuralPartPlacements = CloneStructuralPartPlacements(structuralPartPlacements);
         _parentObjectName = string.IsNullOrWhiteSpace(parentObjectName) ? "Parent" : parentObjectName.Trim();
         _structuralPartRenderOrderIsReadOnly = structuralPartRenderOrderIsReadOnly;
+        _carryAttachmentPoints = CloneCarryAttachmentPoints(carryAttachmentPoints);
+        _carryAttachmentDirections = CloneCarryAttachmentDirections(carryAttachmentDirections);
+        _carryGripPoints = CloneCarryGripPoints(carryGripPoints);
         foreach (var entry in StructuralPartRelativeRenderOrderPolicy.BuildFrontToBack(_parentObjectName, _structuralPartPlacements))
         {
             _structuralPartRenderOrder.Add(entry);
         }
         StructuralPartRenderOrderListBox.ItemsSource = _structuralPartRenderOrder;
+        ActorAttachmentPointsGrid.ItemsSource = _carryAttachmentPoints;
+        AttachmentDirectionsGrid.ItemsSource = _carryAttachmentDirections;
+        ItemGripPointsGrid.ItemsSource = _carryGripPoints;
         MoveStructuralPartForwardButton.IsEnabled = !_structuralPartRenderOrderIsReadOnly;
         MoveStructuralPartBackwardButton.IsEnabled = !_structuralPartRenderOrderIsReadOnly;
         StructuralPartRenderOrderHintTextBlock.Text = _structuralPartRenderOrderIsReadOnly
@@ -89,8 +104,13 @@ public partial class LargeObjectVisualGuideDialog : Window
         _gridColumns = Math.Max(_gridColumns, orientedWidth);
         _gridRows = Math.Max(_gridRows, orientedHeight);
         _isDialogInitialized = true;
+        ActorAttachmentPointsGrid.SelectedItem = _carryAttachmentPoints.FirstOrDefault();
+        AttachmentDirectionsGrid.SelectedItem = _carryAttachmentDirections.FirstOrDefault();
+        ItemGripPointsGrid.SelectedItem = _carryGripPoints.FirstOrDefault();
+        Closing += (_, _) => CommitCarryGridEdits();
         RefreshEditors();
         RefreshPreview();
+        WriteCarryDiagnostic($"DIALOG opened; outerTab={GuideEditorTabs.SelectedIndex}; innerTab={GripKindTabs.SelectedIndex}; footprint={_footprintWidthCells}x{_footprintHeightCells} cells; cellSize={_cellSize}px; log={CarryDiagnosticsPath}");
     }
 
     public IReadOnlyList<StructuralPartPlacementEditItem> StructuralPartPlacements
@@ -112,6 +132,41 @@ public partial class LargeObjectVisualGuideDialog : Window
             }).ToList();
         }
     }
+
+    public IReadOnlyList<CarryAttachmentPoint> CarryAttachmentPoints => CloneCarryAttachmentPoints(_carryAttachmentPoints);
+
+    public IReadOnlyList<CarryAttachmentDirection> CarryAttachmentDirections => CloneCarryAttachmentDirections(_carryAttachmentDirections);
+
+    public IReadOnlyList<CarryGripPoint> CarryGripPoints => CloneCarryGripPoints(_carryGripPoints);
+
+    private static List<CarryAttachmentPoint> CloneCarryAttachmentPoints(IEnumerable<CarryAttachmentPoint>? source) =>
+        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx
+        }).ToList();
+
+    private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
+        (source ?? Array.Empty<CarryAttachmentDirection>()).Select(item => new CarryAttachmentDirection
+        {
+            Id = item.Id,
+            Name = item.Name,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
+
+    private static List<CarryGripPoint> CloneCarryGripPoints(IEnumerable<CarryGripPoint>? source) =>
+        (source ?? Array.Empty<CarryGripPoint>()).Select(item => new CarryGripPoint
+        {
+            Id = item.Id,
+            Name = item.Name,
+            OffsetXPx = item.OffsetXPx,
+            OffsetYPx = item.OffsetYPx,
+            ElevationPx = item.ElevationPx,
+            RotationDegrees = item.RotationDegrees
+        }).ToList();
 
     private void RefreshEditors()
     {
@@ -179,6 +234,7 @@ public partial class LargeObjectVisualGuideDialog : Window
             ? Visibility.Visible
             : Visibility.Collapsed;
         UpdatePointLightMarker(footprintLeft, footprintTop, footprintWidthPixels, footprintHeightPixels);
+        UpdateCarryMarkers(footprintLeft, footprintTop, footprintWidthPixels, footprintHeightPixels);
         UpdateStructuralPartMarker(footprintLeft, footprintTop);
         HeadingArrow.RenderTransform = new RotateTransform(DirectionToDegrees(_headingDirection));
         ImageMetricsTextBlock.Text = source is null
@@ -252,7 +308,7 @@ public partial class LargeObjectVisualGuideDialog : Window
             || !int.TryParse(FootprintHeightTextBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var height)
             || width < 1 || height < 1)
         {
-            System.Windows.MessageBox.Show(this, "Footprint dimensions must be positive whole numbers.", "Large Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(this, "Footprint dimensions must be positive whole numbers.", "Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -272,14 +328,14 @@ public partial class LargeObjectVisualGuideDialog : Window
             || !int.TryParse(GridRowsTextBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rows)
             || columns < 1 || rows < 1)
         {
-            System.Windows.MessageBox.Show(this, "Grid dimensions must be positive whole numbers.", "Large Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(this, "Grid dimensions must be positive whole numbers.", "Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         GetOrientedDimensions(out var footprintWidth, out var footprintHeight);
         if (columns < footprintWidth || rows < footprintHeight)
         {
-            System.Windows.MessageBox.Show(this, "The visual surface cannot be smaller than the object footprint.", "Large Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(this, "The visual surface cannot be smaller than the object footprint.", "Object Visual Guide", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -376,12 +432,18 @@ public partial class LargeObjectVisualGuideDialog : Window
 
     private void GuideSurfaceGrid_OnMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        if (GuideEditorTabs.SelectedIndex == GripAttachmentsTabIndex)
+        {
+            return;
+        }
+
         GetOrientedDimensions(out var footprintWidth, out var footprintHeight);
         var footprintWidthPixels = footprintWidth * _cellSize;
         var footprintHeightPixels = footprintHeight * _cellSize;
         var footprintLeft = (_gridColumns * _cellSize - footprintWidthPixels) / 2d;
         var footprintTop = (_gridRows * _cellSize - footprintHeightPixels) / 2d;
         var point = e.GetPosition(GuideSurfaceGrid);
+
         if (_selectedStructuralPartPlacement is { } selectedPart)
         {
             if (selectedPart.Placement.Mode != StructuralPartPlacementKind.ParentRelative)
@@ -418,6 +480,309 @@ public partial class LargeObjectVisualGuideDialog : Window
         StatusTextBlock.Text = $"Footprint: {footprintWidth} × {footprintHeight} cells; light origin: {_pointLight.OffsetXPx:0} × {_pointLight.OffsetYPx:0}px from top-left.";
         _onPointLightChanged?.Invoke(LightingModelCloner.ClonePointLight(_pointLight));
         e.Handled = true;
+    }
+
+    private void Window_OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+        {
+            return;
+        }
+
+        var source = e.OriginalSource as DependencyObject;
+        var position = e.GetPosition(GuideSurfaceGrid);
+        var insideGuideBounds = position.X >= 0 && position.Y >= 0
+            && position.X <= GuideSurfaceGrid.ActualWidth && position.Y <= GuideSurfaceGrid.ActualHeight;
+        var isGuideDescendant = source is not null && (ReferenceEquals(source, GuideSurfaceGrid) || GuideSurfaceGrid.IsAncestorOf(source));
+        var entry = $"WINDOW PreviewMouseDown source={DescribeInputSource(source)} guideDescendant={isGuideDescendant} insideGuideBounds={insideGuideBounds} surfacePoint=({position.X:0.##},{position.Y:0.##}) surfaceSize=({GuideSurfaceGrid.ActualWidth:0.##},{GuideSurfaceGrid.ActualHeight:0.##}) outerTab={GuideEditorTabs.SelectedIndex}:{GetSelectedTabHeader(GuideEditorTabs)} innerTab={GripKindTabs.SelectedIndex}:{GetSelectedTabHeader(GripKindTabs)} actorSelection={DescribeCarrySelection(ActorAttachmentPointsGrid)} gripSelection={DescribeCarrySelection(ItemGripPointsGrid)} handledAtWindow={e.Handled}";
+        CarryInputDiagnosticsTextBlock.Text = entry + Environment.NewLine + $"Log: {CarryDiagnosticsPath}";
+        WriteCarryDiagnostic(entry);
+    }
+
+    private static string DescribeInputSource(DependencyObject? source) => source switch
+    {
+        FrameworkElement element => $"{element.GetType().Name}#{element.Name}",
+        FrameworkContentElement content => $"{content.GetType().Name}#{content.Name}",
+        null => "<null>",
+        _ => source.GetType().Name
+    };
+
+    private static string GetSelectedTabHeader(System.Windows.Controls.TabControl tabs) =>
+        (tabs.SelectedItem as TabItem)?.Header?.ToString() ?? "<none>";
+
+    private static string DescribeCarrySelection(DataGrid grid) => grid.SelectedItem switch
+    {
+        CarryAttachmentPoint point => $"actor:{point.Name}({point.OffsetXPx:0.##},{point.OffsetYPx:0.##})",
+        CarryGripPoint grip => $"grip:{grip.Name}({grip.OffsetXPx:0.##},{grip.OffsetYPx:0.##})",
+        _ => "<none>"
+    };
+
+    private static void WriteCarryDiagnostic(string entry)
+    {
+        try
+        {
+            File.AppendAllText(CarryDiagnosticsPath, $"{DateTimeOffset.Now:O} {entry}{Environment.NewLine}");
+        }
+        catch (IOException)
+        {
+            // The in-dialog diagnostic remains available if the log file is locked or unavailable.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The in-dialog diagnostic remains available if the log file is not writable.
+        }
+    }
+
+    private void GuideSurfaceGrid_OnPreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+        {
+            return;
+        }
+
+        if (GuideEditorTabs.SelectedIndex != GripAttachmentsTabIndex)
+        {
+            RecordCarryDiagnostic($"GUIDE PreviewMouseDown ignored: outerTab={GuideEditorTabs.SelectedIndex}:{GetSelectedTabHeader(GuideEditorTabs)} (Grip Attachments index={GripAttachmentsTabIndex})");
+            return;
+        }
+
+        // Handle the click while it tunnels through the preview surface. This keeps
+        // marker overlays and other preview children from swallowing the click, and
+        // makes a single click place the active row without requiring a drag.
+        GetOrientedDimensions(out var footprintWidth, out var footprintHeight);
+        var footprintWidthPixels = footprintWidth * _cellSize;
+        var footprintHeightPixels = footprintHeight * _cellSize;
+        var footprintLeft = (_gridColumns * _cellSize - footprintWidthPixels) / 2d;
+        var footprintTop = (_gridRows * _cellSize - footprintHeightPixels) / 2d;
+        var point = e.GetPosition(GuideSurfaceGrid);
+
+        var decision = HandleCarryPreviewClick(point, footprintLeft, footprintTop, footprintWidthPixels, footprintHeightPixels);
+        RecordCarryDiagnostic($"GUIDE PreviewMouseDown processed surfacePoint=({point.X:0.##},{point.Y:0.##}) footprintRect=({footprintLeft:0.##},{footprintTop:0.##},{footprintWidthPixels:0.##},{footprintHeightPixels:0.##}) actorSelection={DescribeCarrySelection(ActorAttachmentPointsGrid)} gripSelection={DescribeCarrySelection(ItemGripPointsGrid)} decision={decision}");
+        e.Handled = true;
+    }
+
+    private string HandleCarryPreviewClick(System.Windows.Point point, double footprintLeft, double footprintTop, double footprintWidthPixels, double footprintHeightPixels)
+    {
+        if ((GripKindTabs.SelectedIndex == 0 && ActorAttachmentPointsGrid.SelectedItem is not CarryAttachmentPoint) ||
+            (GripKindTabs.SelectedIndex == 1 && ItemGripPointsGrid.SelectedItem is not CarryGripPoint))
+        {
+            CarryPlacementStatusTextBlock.Text = "Select an attachment point or item grip, then click the preview to place it.";
+            return $"rejected: no point selected for innerTab={GripKindTabs.SelectedIndex}:{GetSelectedTabHeader(GripKindTabs)}";
+        }
+
+        return PlaceSelectedCarryPoint(point, footprintLeft, footprintTop, footprintWidthPixels, footprintHeightPixels);
+    }
+
+    private string PlaceSelectedCarryPoint(System.Windows.Point screenPoint, double footprintLeft, double footprintTop, double displayedWidth, double displayedHeight)
+    {
+        var logicalWidth = _footprintWidthCells * (double)_cellSize;
+        var logicalHeight = _footprintHeightCells * (double)_cellSize;
+        var rotation = DirectionToDegrees(_headingDirection);
+        var center = new System.Windows.Point(footprintLeft + displayedWidth / 2d, footprintTop + displayedHeight / 2d);
+        var local = CarryPreviewGeometry.ResolveUnrotatedFootprintPoint(
+            center,
+            screenPoint,
+            logicalWidth,
+            logicalHeight,
+            rotation);
+        string decision;
+        if (GripKindTabs.SelectedIndex == 0 && ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint attachment)
+        {
+            var previous = $"({attachment.OffsetXPx:0.##},{attachment.OffsetYPx:0.##})";
+            attachment.OffsetXPx = local.X;
+            attachment.OffsetYPx = local.Y;
+            ActorAttachmentPointsGrid.Items.Refresh();
+            CarryPlacementStatusTextBlock.Text = $"Placed {attachment.Name} at ({local.X:0.##}, {local.Y:0.##}) px from the unrotated footprint top-left.";
+            decision = $"placed actor:{attachment.Name} previous={previous} new=({local.X:0.##},{local.Y:0.##})";
+        }
+        else if (GripKindTabs.SelectedIndex == 1 && ItemGripPointsGrid.SelectedItem is CarryGripPoint grip)
+        {
+            var previous = $"({grip.OffsetXPx:0.##},{grip.OffsetYPx:0.##})";
+            grip.OffsetXPx = local.X;
+            grip.OffsetYPx = local.Y;
+            ItemGripPointsGrid.Items.Refresh();
+            CarryPlacementStatusTextBlock.Text = $"Placed {grip.Name} at ({local.X:0.##}, {local.Y:0.##}) px from the unrotated footprint top-left.";
+            decision = $"placed grip:{grip.Name} previous={previous} new=({local.X:0.##},{local.Y:0.##})";
+        }
+        else
+        {
+            return $"rejected: unsupported inner tab or selection; innerTab={GripKindTabs.SelectedIndex}:{GetSelectedTabHeader(GripKindTabs)}";
+        }
+
+        UpdateCarryMarkers(footprintLeft, footprintTop, displayedWidth, displayedHeight);
+        return $"{decision}; logicalFootprint=({_footprintWidthCells * (double)_cellSize:0.##},{_footprintHeightCells * (double)_cellSize:0.##}); rotation={rotation:0.##}; marker=({(GripKindTabs.SelectedIndex == 0 ? CarryAttachmentMarker.Margin.Left + CarryAttachmentMarker.Width / 2d : ItemGripMarker.Margin.Left + ItemGripMarker.Width / 2d):0.##},{(GripKindTabs.SelectedIndex == 0 ? CarryAttachmentMarker.Margin.Top + CarryAttachmentMarker.Height / 2d : ItemGripMarker.Margin.Top + ItemGripMarker.Height / 2d):0.##})";
+    }
+
+    private void RecordCarryDiagnostic(string entry)
+    {
+        CarryInputDiagnosticsTextBlock.Text = entry + Environment.NewLine + $"Log: {CarryDiagnosticsPath}";
+        WriteCarryDiagnostic(entry);
+    }
+
+    private void UpdateCarryMarkers(double footprintLeft, double footprintTop, double displayedWidth, double displayedHeight)
+    {
+        if (!_isDialogInitialized || GuideEditorTabs.SelectedIndex != GripAttachmentsTabIndex)
+        {
+            CarryAttachmentMarker.Visibility = Visibility.Collapsed;
+            ItemGripMarker.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var logicalWidth = _footprintWidthCells * (double)_cellSize;
+        var logicalHeight = _footprintHeightCells * (double)_cellSize;
+        var center = new System.Windows.Point(footprintLeft + displayedWidth / 2d, footprintTop + displayedHeight / 2d);
+        var rotation = DirectionToDegrees(_headingDirection);
+        if (GripKindTabs.SelectedIndex == 0 && ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint attachment)
+        {
+            var marker = CarryPreviewGeometry.ResolveAttachmentPoint(center, attachment.OffsetXPx, attachment.OffsetYPx, logicalWidth, logicalHeight, rotation, 1);
+            CarryAttachmentMarker.Margin = new Thickness(marker.X - CarryAttachmentMarker.Width / 2d, marker.Y - CarryAttachmentMarker.Height / 2d, 0, 0);
+            CarryAttachmentMarker.Visibility = Visibility.Visible;
+            ItemGripMarker.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        CarryAttachmentMarker.Visibility = Visibility.Collapsed;
+        if (GripKindTabs.SelectedIndex == 1 && ItemGripPointsGrid.SelectedItem is CarryGripPoint grip)
+        {
+            var marker = CarryPreviewGeometry.ResolveAttachmentPoint(center, grip.OffsetXPx, grip.OffsetYPx, logicalWidth, logicalHeight, rotation, 1);
+            ItemGripMarker.Margin = new Thickness(marker.X - ItemGripMarker.Width / 2d, marker.Y - ItemGripMarker.Height / 2d, 0, 0);
+            ItemGripMarker.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            ItemGripMarker.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void CarryPointSelection_OnChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isDialogInitialized) return;
+        RefreshCarryMarkerFromCurrentFootprint();
+    }
+
+    private void CarryPointCellEditEnding(object sender, DataGridCellEditEndingEventArgs e) =>
+        Dispatcher.BeginInvoke(new Action(RefreshCarryMarkerFromCurrentFootprint));
+
+    private void CommitCarryGridEdits()
+    {
+        ActorAttachmentPointsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        ActorAttachmentPointsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        AttachmentDirectionsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        AttachmentDirectionsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        ItemGripPointsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+        ItemGripPointsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+    }
+
+    private void GripKindTabs_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isDialogInitialized || !ReferenceEquals(e.Source, GripKindTabs)) return;
+        RefreshCarryMarkerFromCurrentFootprint();
+    }
+
+    private void GuideEditorTabs_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isDialogInitialized || !ReferenceEquals(e.Source, GuideEditorTabs)) return;
+        StructuralPartMarker.IsHitTestVisible = GuideEditorTabs.SelectedIndex == PositioningTabIndex;
+        GuideSurfaceGrid.Cursor = GuideEditorTabs.SelectedIndex == GripAttachmentsTabIndex
+            ? System.Windows.Input.Cursors.Cross
+            : System.Windows.Input.Cursors.Hand;
+        GuideSurfaceGrid.ToolTip = GuideEditorTabs.SelectedIndex == GripAttachmentsTabIndex
+            ? "Select an attachment point or item grip in the right pane, then click once on the preview to place it."
+            : "Select a child part, then click to place it relative to the blue parent footprint. Parts can extend beyond the parent; offsets may be negative. Drag its purple outline to move it.";
+        RefreshCarryMarkerFromCurrentFootprint();
+    }
+
+    private void RefreshCarryMarkerFromCurrentFootprint()
+    {
+        GetOrientedDimensions(out var width, out var height);
+        var widthPx = width * (double)_cellSize;
+        var heightPx = height * (double)_cellSize;
+        var left = (_gridColumns * _cellSize - widthPx) / 2d;
+        var top = (_gridRows * _cellSize - heightPx) / 2d;
+        UpdateCarryMarkers(left, top, widthPx, heightPx);
+    }
+
+    private void AddCarryAttachmentPoint_OnClick(object sender, RoutedEventArgs e)
+    {
+        var point = new CarryAttachmentPoint
+        {
+            Name = GenerateUniqueName("Attachment", _carryAttachmentPoints.Select(static item => item.Name)),
+            OffsetXPx = _footprintWidthCells * _cellSize / 2d,
+            OffsetYPx = _footprintHeightCells * _cellSize / 2d
+        };
+        _carryAttachmentPoints.Add(point);
+        ActorAttachmentPointsGrid.Items.Refresh();
+        ActorAttachmentPointsGrid.SelectedItem = point;
+        ActorAttachmentPointsGrid.ScrollIntoView(point);
+        CarryPlacementStatusTextBlock.Text = "Name the point, then click its position on the footprint.";
+    }
+
+    private void RemoveCarryAttachmentPoint_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint point)
+        {
+            _carryAttachmentPoints.Remove(point);
+            ActorAttachmentPointsGrid.Items.Refresh();
+            ActorAttachmentPointsGrid.SelectedItem = _carryAttachmentPoints.FirstOrDefault();
+        }
+    }
+
+    private void AddCarryDirection_OnClick(object sender, RoutedEventArgs e)
+    {
+        var direction = new CarryAttachmentDirection
+        {
+            Name = GenerateUniqueName("Direction", _carryAttachmentDirections.Select(static item => item.Name)),
+            RotationDegrees = 0
+        };
+        _carryAttachmentDirections.Add(direction);
+        AttachmentDirectionsGrid.Items.Refresh();
+        AttachmentDirectionsGrid.SelectedItem = direction;
+        AttachmentDirectionsGrid.ScrollIntoView(direction);
+    }
+
+    private void RemoveCarryDirection_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (AttachmentDirectionsGrid.SelectedItem is CarryAttachmentDirection direction)
+        {
+            _carryAttachmentDirections.Remove(direction);
+            AttachmentDirectionsGrid.Items.Refresh();
+            AttachmentDirectionsGrid.SelectedItem = _carryAttachmentDirections.FirstOrDefault();
+        }
+    }
+
+    private void AddCarryGripPoint_OnClick(object sender, RoutedEventArgs e)
+    {
+        var point = new CarryGripPoint
+        {
+            Name = GenerateUniqueName("Grip", _carryGripPoints.Select(static item => item.Name)),
+            OffsetXPx = _footprintWidthCells * _cellSize / 2d,
+            OffsetYPx = _footprintHeightCells * _cellSize / 2d
+        };
+        _carryGripPoints.Add(point);
+        ItemGripPointsGrid.Items.Refresh();
+        ItemGripPointsGrid.SelectedItem = point;
+        ItemGripPointsGrid.ScrollIntoView(point);
+        CarryPlacementStatusTextBlock.Text = "Name the grip, then click its position on the footprint.";
+    }
+
+    private void RemoveCarryGripPoint_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (ItemGripPointsGrid.SelectedItem is CarryGripPoint point)
+        {
+            _carryGripPoints.Remove(point);
+            ItemGripPointsGrid.Items.Refresh();
+            ItemGripPointsGrid.SelectedItem = _carryGripPoints.FirstOrDefault();
+        }
+    }
+
+    private static string GenerateUniqueName(string prefix, IEnumerable<string> existingNames)
+    {
+        var names = new HashSet<string>(existingNames, StringComparer.OrdinalIgnoreCase);
+        for (var suffix = 1; ; suffix++)
+        {
+            var name = $"{prefix} {suffix}";
+            if (!names.Contains(name)) return name;
+        }
     }
 
     private void UpdateStructuralPartMarker(double footprintLeft, double footprintTop)

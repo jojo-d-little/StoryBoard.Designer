@@ -183,6 +183,8 @@ internal static class CommandActionPayloadCoordinator
             CommandActionType.SetPhase => new SetPhasePayload(string.Empty),
             CommandActionType.TriggerParticleEffect => new TriggerParticleEffectPayload(null),
             CommandActionType.PutObjectInContainer => new ContainerTransferPayload(string.Empty),
+            CommandActionType.CarryObject => new CarryObjectPayload(null, null, new CarryAttachmentSelection(Guid.Empty, Guid.Empty)),
+            CommandActionType.DropCarriedObject => new DropCarriedObjectPayload(),
             CommandActionType.RemoveObjectFromContainer => new ContainerTransferPayload(string.Empty),
             CommandActionType.MoveRoomObjectOnGrid => new MoveRoomObjectOnGridPayload(),
             CommandActionType.PushRoomObjectOnGrid => new PushRoomObjectOnGridPayload(),
@@ -257,6 +259,8 @@ internal static class CommandActionPayloadCoordinator
                     AnchorKey = triggerParticleEffect.QuantityMultiplierBinding.AnchorKey
                 }),
             ContainerTransferPayload transfer => new ContainerTransferPayload(transfer.TargetContainerId),
+            CarryObjectPayload carry => new CarryObjectPayload(carry.Actor, carry.Item, carry.CarryAttachment with { }),
+            DropCarriedObjectPayload drop => drop with { },
             MoveRoomObjectOnGridPayload move => new MoveRoomObjectOnGridPayload(
                 move.DirectionToken,
                 move.DistanceInCells,

@@ -62,6 +62,8 @@ public static class CommandActionSummaryPresenter
             CommandActionType.SelectRoomObjectByPoint => BuildSelectRoomObjectByPointSummary(action),
             CommandActionType.ClearRoomObjectSelections => BuildClearRoomObjectSelectionsSummary(action),
             CommandActionType.PutObjectInContainer => BuildPutObjectInContainerSummary(action),
+            CommandActionType.CarryObject => BuildCarryObjectSummary(action),
+            CommandActionType.DropCarriedObject => BuildDropCarriedObjectSummary(action),
             CommandActionType.RemoveObjectFromContainer => BuildRemoveObjectFromContainerSummary(action),
             CommandActionType.InvokeProcedure => BuildInvokeProcedureSummary(action),
             CommandActionType.StartSequence => BuildSequenceSummary(action, start: true),
@@ -226,6 +228,22 @@ public static class CommandActionSummaryPresenter
         var success = string.IsNullOrWhiteSpace(action.GetOutcomeScript("Success")) ? "success msg: none" : "success msg: configured";
         var failure = string.IsNullOrWhiteSpace(action.GetOutcomeScript("Failure")) ? "failure msg: none" : "failure msg: configured";
         return $"Remove from -> {source}; {success}; {failure}";
+    }
+
+    private static string BuildDropCarriedObjectSummary(CommandAction action)
+    {
+        var payload = ActionPayloadAccessors.GetDropCarriedObjectPayload(action);
+        var item = string.IsNullOrWhiteSpace(payload.Item) ? "command item" : payload.Item;
+        var direction = string.IsNullOrWhiteSpace(payload.DirectionToken) ? "command/nearby direction" : payload.DirectionToken;
+        return $"Drop {item} -> {direction}";
+    }
+
+    private static string BuildCarryObjectSummary(CommandAction action)
+    {
+        var payload = ActionPayloadAccessors.GetCarryObjectPayload(action);
+        var actor = string.IsNullOrWhiteSpace(payload.Actor) ? "command actor" : payload.Actor;
+        var item = string.IsNullOrWhiteSpace(payload.Item) ? "command item" : payload.Item;
+        return $"Carry {item} by {actor} -> point {payload.CarryAttachment.AttachmentPointId:D}, direction {payload.CarryAttachment.AttachmentDirectionId:D}";
     }
 
     private static string BuildMoveRoomObjectOnGridSummary(CommandAction action)

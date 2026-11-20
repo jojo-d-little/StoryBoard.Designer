@@ -1,6 +1,7 @@
 namespace StoryboardDesigner.App.Models;
 
-public sealed record ContainerTransferPayload(string TargetContainerId) : IActionPayload
+public sealed record ContainerTransferPayload(
+    string TargetContainerId) : IActionPayload
 {
     public CommandActionType ActionType => CommandActionType.PutObjectInContainer;
 

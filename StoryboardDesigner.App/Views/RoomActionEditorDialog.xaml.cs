@@ -55,6 +55,7 @@ public partial class RoomActionEditorDialog : Window
     }
 
     private sealed record CommandContextFieldOption(CommandContextField Field, string Label);
+    private sealed record CarryMarkerChoice(Guid Id, string Label, Guid OwnerObjectId);
     private sealed record ReachReferenceChoice(string Value, string Label);
     private sealed record CommandContextBooleanOption(bool Value, string Label);
     private sealed record CommandContextDirectionOption(Direction10 Value, string Label);
@@ -103,6 +104,7 @@ public partial class RoomActionEditorDialog : Window
     private ProjectGamePropertySourceReferenceDto? _setPropertyValueSourceReference;
     private readonly IReadOnlyList<CommandAction> _availableActions;
     private readonly Dictionary<Guid, CommandAction> _availableActionsById;
+    private readonly IReadOnlyList<CarryMarkerChoice> _carryDirectionChoices;
     private readonly Guid? _defaultCurrentObjectId;
     private readonly IReadOnlyList<string> _objectSetKeySuggestions;
     private readonly PropertyResolutionScope _variableScope;
@@ -222,6 +224,11 @@ public partial class RoomActionEditorDialog : Window
         _actionEchoTokenProviderRegistry = ActionEchoReferenceTokenProviderRegistry.CreateDefault();
         _availableActions = (availableActions ?? Array.Empty<CommandAction>()).ToList();
         _availableActionsById = _availableActions.ToDictionary(action => action.Id, action => action);
+        var carryChoices = BuildCarryMarkerChoices();
+        CarryAttachmentPointComboBox.ItemsSource = carryChoices.Points;
+        CarryAttachmentDirectionComboBox.ItemsSource = carryChoices.Directions;
+        _carryDirectionChoices = carryChoices.Directions;
+        CarryAttachmentPointComboBox.SelectionChanged += (_, _) => FilterCarryDirectionsForSelectedPoint();
         _verbEntrySuggestions = (verbSuggestions ?? _availableActions.SelectMany(static action => action.Verbs))
             .Where(static verb => !string.IsNullOrWhiteSpace(verb))
             .Select(static verb => verb.Trim())
@@ -851,6 +858,8 @@ public partial class RoomActionEditorDialog : Window
         NavigateDirectionPreFlightCheckEditorPanel.Visibility = Visibility.Collapsed;
         VariableEditorPanel.Visibility = Visibility.Collapsed;
         PutObjectInContainerEditorPanel.Visibility = Visibility.Collapsed;
+        CarryObjectEditorPanel.Visibility = Visibility.Collapsed;
+        DropCarriedObjectEditorPanel.Visibility = Visibility.Collapsed;
         MoveRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
         PushRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
         MoveRoomObjectByPointsEditorPanel.Visibility = Visibility.Collapsed;
@@ -909,6 +918,14 @@ public partial class RoomActionEditorDialog : Window
             case CommandActionType.PutObjectInContainer:
             case CommandActionType.RemoveObjectFromContainer:
                 PutObjectInContainerEditorPanel.Visibility = Visibility.Visible;
+                break;
+            case CommandActionType.CarryObject:
+                LoadCarryObjectEditorInputs();
+                CarryObjectEditorPanel.Visibility = Visibility.Visible;
+                break;
+            case CommandActionType.DropCarriedObject:
+                LoadDropCarriedObjectEditorInputs();
+                DropCarriedObjectEditorPanel.Visibility = Visibility.Visible;
                 break;
             case CommandActionType.MoveRoomObjectOnGrid:
                 MoveRoomObjectOnGridEditorPanel.Visibility = Visibility.Visible;
@@ -1032,6 +1049,8 @@ public partial class RoomActionEditorDialog : Window
             || NavigateDirectionPreFlightCheckEditorPanel.Visibility == Visibility.Visible
             || VariableEditorPanel.Visibility == Visibility.Visible
             || PutObjectInContainerEditorPanel.Visibility == Visibility.Visible
+            || CarryObjectEditorPanel.Visibility == Visibility.Visible
+            || DropCarriedObjectEditorPanel.Visibility == Visibility.Visible
             || MoveRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
             || PushRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
             || MoveRoomObjectByPointsEditorPanel.Visibility == Visibility.Visible
@@ -1299,7 +1318,11 @@ public partial class RoomActionEditorDialog : Window
             return;
         }
 
-        var containerTransfer = ActionPayloadAccessors.GetContainerTransfer(_workingCopy);
+        if (_workingCopy.ActionType == CommandActionType.CarryObject
+            && !TryApplyCarryObjectInputs())
+        {
+            return;
+        }
 
         if ((_workingCopy.ActionType == CommandActionType.PutObjectInContainer
             || _workingCopy.ActionType == CommandActionType.RemoveObjectFromContainer)
@@ -1327,6 +1350,14 @@ public partial class RoomActionEditorDialog : Window
             return;
         }
 
+        if (_workingCopy.ActionType == CommandActionType.DropCarriedObject)
+        {
+            if (!TryApplyDropCarriedObjectInputs())
+            {
+                return;
+            }
+        }
+
         if (_workingCopy.ActionType == CommandActionType.MoveRoomObjectByPoints
             && !TryApplyMoveRoomObjectByPointsInputs())
         {
@@ -1349,6 +1380,7 @@ public partial class RoomActionEditorDialog : Window
         {
             CommandActionType.MoveRoomObjectOnGrid or CommandActionType.MoveRoomObjectByPoints => _workingCopy.MoveMovementEffectKey,
             CommandActionType.PushRoomObjectOnGrid => ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(_workingCopy).MovementEffectKey,
+            CommandActionType.DropCarriedObject => ActionPayloadAccessors.GetDropCarriedObjectPayload(_workingCopy).MovementEffectKey,
             CommandActionType.RotateRoomObjectOnGrid => _workingCopy.RotateMovementEffectKey,
             CommandActionType.StackRoomObjectOnAnother => _workingCopy.StackMovementEffectKey,
             _ => null
@@ -1466,6 +1498,14 @@ public partial class RoomActionEditorDialog : Window
             SetPropertyValueModeComboBox.SelectedIndex == 1 ? _setPropertyValueSourceReference : null);
         var workingContainerTransfer = ActionPayloadAccessors.GetContainerTransfer(_workingCopy);
         _sourceAction.TargetContainerId = workingContainerTransfer.TargetContainerId;
+        if (_sourceAction.ActionType == CommandActionType.PutObjectInContainer)
+        {
+            _sourceAction.Payload = workingContainerTransfer;
+        }
+        if (_sourceAction.ActionType == CommandActionType.CarryObject)
+        {
+            _sourceAction.Payload = ActionPayloadAccessors.GetCarryObjectPayload(_workingCopy);
+        }
         ActionPayloadAccessors.SetMoveRoomObjectOnGrid(
             _sourceAction,
             _workingCopy.MoveDirectionToken,
@@ -1480,6 +1520,10 @@ public partial class RoomActionEditorDialog : Window
             _sourceAction, workingPushPayload.Actor, workingPushPayload.Target, workingPushPayload.DirectionToken,
             workingPushPayload.DestinationToken, workingPushPayload.DistanceInCells, workingPushPayload.DefaultDistanceInCells,
             workingPushPayload.MovementEffectKey, workingPushPayload.TravelVisualizationMode);
+        if (_workingCopy.ActionType == CommandActionType.DropCarriedObject)
+        {
+            _sourceAction.Payload = ActionPayloadAccessors.GetDropCarriedObjectPayload(_workingCopy);
+        }
         ActionPayloadAccessors.SetMoveRoomObjectByPoints(
             _sourceAction,
             workingMoveByPointsPayload.TargetResolutionIntent,
@@ -2159,6 +2203,192 @@ public partial class RoomActionEditorDialog : Window
         PushDefaultDistanceTextBox.Text = payload.DefaultDistanceInCells.ToString(CultureInfo.InvariantCulture);
         PushMovementEffectTextBox.Text = payload.MovementEffectKey ?? string.Empty;
         PushTravelVisualizationModeComboBox.SelectedItem = payload.TravelVisualizationMode;
+    }
+
+    private void LoadDropCarriedObjectEditorInputs()
+    {
+        var payload = ActionPayloadAccessors.GetDropCarriedObjectPayload(_workingCopy);
+        DropActorTextBox.Text = payload.Actor ?? string.Empty;
+        DropItemTextBox.Text = payload.Item ?? string.Empty;
+        DropDirectionTextBox.Text = payload.DirectionToken ?? string.Empty;
+        DropMovementEffectComboBox.Text = payload.MovementEffectKey ?? string.Empty;
+    }
+
+    private void LoadCarryObjectEditorInputs()
+    {
+        var payload = ActionPayloadAccessors.GetCarryObjectPayload(_workingCopy);
+        CarryActorTextBox.Text = payload.Actor ?? string.Empty;
+        CarryItemTextBox.Text = payload.Item ?? string.Empty;
+        SetCarryMarkerSelection(CarryAttachmentPointComboBox, payload.CarryAttachment.AttachmentPointId);
+        SetCarryMarkerSelection(CarryAttachmentDirectionComboBox, payload.CarryAttachment.AttachmentDirectionId);
+    }
+
+    private bool TryApplyCarryObjectInputs()
+    {
+        var actor = NormalizeOptional(CarryActorTextBox.Text);
+        var item = NormalizeOptional(CarryItemTextBox.Text);
+        if (actor is not null && !string.Equals(actor, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(actor, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Actor override must be CurrentPlayer or an actor UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryActorTextBox.Focus();
+            return false;
+        }
+        if (item is not null && !string.Equals(item, "ThisObject", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(item, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(item, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Item override must be ThisObject, CurrentPlayer or an object UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryItemTextBox.Focus();
+            return false;
+        }
+
+        var pointText = GetCarryMarkerSelectionText(CarryAttachmentPointComboBox);
+        var directionText = GetCarryMarkerSelectionText(CarryAttachmentDirectionComboBox);
+        if (!Guid.TryParse(pointText, out var pointId) || pointId == Guid.Empty
+            || !Guid.TryParse(directionText, out var directionId) || directionId == Guid.Empty)
+        {
+            System.Windows.MessageBox.Show(this, "Choose a required authored attachment point and direction. Pasted values must be valid marker IDs.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryAttachmentPointComboBox.Focus();
+            return false;
+        }
+
+        var pointChoice = CarryAttachmentPointComboBox.Items.Cast<CarryMarkerChoice>().FirstOrDefault(choice => choice.Id == pointId);
+        var directionChoice = _carryDirectionChoices.FirstOrDefault(choice => choice.Id == directionId);
+        if (pointChoice is null)
+        {
+            System.Windows.MessageBox.Show(this, "The selected attachment point is not authored on a project carrier.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryAttachmentPointComboBox.Focus();
+            return false;
+        }
+        if (directionChoice is null)
+        {
+            System.Windows.MessageBox.Show(this, "The selected attachment direction is not authored on a project carrier.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryAttachmentDirectionComboBox.Focus();
+            return false;
+        }
+        if (pointChoice.OwnerObjectId != directionChoice.OwnerObjectId)
+        {
+            System.Windows.MessageBox.Show(this, "The selected direction must be authored on the same carrier as the selected point.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            CarryAttachmentDirectionComboBox.Focus();
+            return false;
+        }
+
+        _workingCopy.Payload = new CarryObjectPayload(actor, item, new CarryAttachmentSelection(pointId, directionId));
+        return true;
+    }
+
+    private static void SetCarryMarkerSelection(System.Windows.Controls.ComboBox comboBox, Guid? markerId)
+    {
+        if (!markerId.HasValue)
+        {
+            comboBox.SelectedItem = null;
+            comboBox.Text = string.Empty;
+            return;
+        }
+
+        var match = comboBox.Items.Cast<CarryMarkerChoice>().FirstOrDefault(choice => choice.Id == markerId.Value);
+        if (match is null)
+        {
+            comboBox.SelectedItem = null;
+            comboBox.Text = markerId.Value.ToString("D");
+            return;
+        }
+
+        comboBox.SelectedItem = match;
+    }
+
+    private static string? GetCarryMarkerSelectionText(System.Windows.Controls.ComboBox comboBox) =>
+        comboBox.SelectedValue is Guid selectedId
+            ? selectedId.ToString("D")
+            : NormalizeOptional(comboBox.Text);
+
+    private (IReadOnlyList<CarryMarkerChoice> Points, IReadOnlyList<CarryMarkerChoice> Directions) BuildCarryMarkerChoices()
+    {
+        var project = _pickerContext.Project;
+
+        var objects = new List<GameObject>();
+        var pending = new Stack<IScopedAwareNode>();
+        pending.Push(project);
+        var visited = new HashSet<IScopedAwareNode>(ReferenceEqualityComparer.Instance);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (!visited.Add(node)) continue;
+            if (node is GameObject gameObject) objects.Add(gameObject);
+            foreach (var child in node.ChildScopes) pending.Push(child);
+        }
+
+        var points = objects
+            .SelectMany(gameObject => gameObject.CarryAttachmentPoints.Select(point => new CarryMarkerChoice(
+                point.Id, $"{gameObject.Name} — {point.Name} ({point.Id.ToString("N")[..8]})", gameObject.ObjectId)))
+            .GroupBy(static choice => choice.Id)
+            .Select(static group => group.First())
+            .OrderBy(static choice => choice.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var directions = objects
+            .SelectMany(gameObject => gameObject.CarryAttachmentDirections.Select(direction => new CarryMarkerChoice(
+                direction.Id, $"{gameObject.Name} — {direction.Name} ({direction.Id.ToString("N")[..8]})", gameObject.ObjectId)))
+            .GroupBy(static choice => choice.Id)
+            .Select(static group => group.First())
+            .OrderBy(static choice => choice.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return (points, directions);
+    }
+
+    private void FilterCarryDirectionsForSelectedPoint()
+    {
+        if (CarryAttachmentPointComboBox.SelectedItem is not CarryMarkerChoice point)
+        {
+            CarryAttachmentDirectionComboBox.ItemsSource = _carryDirectionChoices;
+            return;
+        }
+
+        var currentDirectionId = CarryAttachmentDirectionComboBox.SelectedValue is Guid selectedId ? selectedId : (Guid?)null;
+        var filtered = _carryDirectionChoices.Where(direction => direction.OwnerObjectId == point.OwnerObjectId).ToList();
+        CarryAttachmentDirectionComboBox.ItemsSource = filtered;
+        if (currentDirectionId.HasValue)
+        {
+            CarryAttachmentDirectionComboBox.SelectedItem = filtered.FirstOrDefault(direction => direction.Id == currentDirectionId.Value);
+            if (CarryAttachmentDirectionComboBox.SelectedItem is null)
+            {
+                CarryAttachmentDirectionComboBox.Text = string.Empty;
+            }
+        }
+    }
+
+    private bool TryApplyDropCarriedObjectInputs()
+    {
+        var actor = NormalizeOptional(DropActorTextBox.Text);
+        var item = NormalizeOptional(DropItemTextBox.Text);
+        var direction = NormalizeOptional(DropDirectionTextBox.Text);
+        if (actor is not null && !string.Equals(actor, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(actor, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Actor override must be CurrentPlayer or an actor UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            DropActorTextBox.Focus();
+            return false;
+        }
+        if (item is not null && !string.Equals(item, "ThisObject", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(item, "CurrentPlayer", StringComparison.OrdinalIgnoreCase)
+            && !Guid.TryParse(item, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Item override must be ThisObject, CurrentPlayer or an object UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            DropItemTextBox.Focus();
+            return false;
+        }
+        if (direction is not null && !IsMoveDirectionTokenValid(direction))
+        {
+            System.Windows.MessageBox.Show(this, "Direction override must be a recognized direction token, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            DropDirectionTextBox.Focus();
+            return false;
+        }
+        _workingCopy.Payload = new DropCarriedObjectPayload(
+            actor,
+            item,
+            direction,
+            NormalizeOptional(DropMovementEffectComboBox.Text));
+        return true;
     }
 
     private bool TryApplyPushRoomObjectOnGridInputs()

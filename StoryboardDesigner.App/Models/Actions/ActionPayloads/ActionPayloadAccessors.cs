@@ -277,8 +277,14 @@ public static class ActionPayloadAccessors
             return new ContainerTransferPayload(payload.TargetContainerId);
         }
 
-        return new ContainerTransferPayload(
-            action.TargetContainerId ?? string.Empty);
+        return new ContainerTransferPayload(action.TargetContainerId ?? string.Empty);
+    }
+
+    public static CarryObjectPayload GetCarryObjectPayload(CommandAction action)
+    {
+        return action.Payload is CarryObjectPayload payload
+            ? new CarryObjectPayload(payload.Actor, payload.Item, payload.CarryAttachment with { })
+            : new CarryObjectPayload(null, null, new CarryAttachmentSelection(Guid.Empty, Guid.Empty));
     }
 
     public static NavigatePayload GetNavigatePayload(CommandAction action)
@@ -328,6 +334,9 @@ public static class ActionPayloadAccessors
 
     public static PushRoomObjectOnGridPayload GetPushRoomObjectOnGridPayload(CommandAction action) =>
         action.Payload is PushRoomObjectOnGridPayload payload ? payload : new PushRoomObjectOnGridPayload();
+
+    public static DropCarriedObjectPayload GetDropCarriedObjectPayload(CommandAction action) =>
+        action.Payload is DropCarriedObjectPayload payload ? payload : new DropCarriedObjectPayload();
 
     public static void SetPushRoomObjectOnGrid(
         CommandAction action, string? actor, string? target, string? directionToken,

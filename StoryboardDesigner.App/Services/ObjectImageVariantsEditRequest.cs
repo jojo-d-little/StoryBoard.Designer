@@ -42,7 +42,10 @@ public sealed record ObjectImageVariantsEditRequest(
     bool StructuralPartRenderOrderIsReadOnly = false,
     double ImageTransparency = 0,
     double? HorizontalReach = null,
-    double? VerticalReach = null)
+    double? VerticalReach = null,
+    IReadOnlyList<CarryAttachmentPoint>? CarryAttachmentPoints = null,
+    IReadOnlyList<CarryAttachmentDirection>? CarryAttachmentDirections = null,
+    IReadOnlyList<CarryGripPoint>? CarryGripPoints = null)
 {
     /// <summary>Optional finite nonnegative horizontal capability default in grid cells.</summary>
     public double? HorizontalReach { get; init; } = HorizontalReach;

@@ -1,7 +1,8 @@
 <Window x:Class="StoryboardDesigner.App.Views.LargeObjectVisualGuideDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Large Object Visual Guide"
+        Title="Object Visual Guide"
+        PreviewMouseDown="Window_OnPreviewMouseDown"
         Width="1100"
         Height="820"
         MinWidth="780"
@@ -15,17 +16,17 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" FontWeight="SemiBold" FontSize="14" Text="Large Object Visual Guide" />
+        <TextBlock Grid.Row="0" FontWeight="SemiBold" FontSize="14" Text="Object Visual Guide" />
 
         <Grid Grid.Row="1" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="360" />
             </Grid.ColumnDefinitions>
 
             <Border Grid.Column="0" BorderBrush="#D1D5DB" BorderThickness="1" Background="#F3F4F6" Padding="8">
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <Grid x:Name="GuideSurfaceGrid" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="Hand" ToolTip="Select a child part, then click to place it relative to the blue parent footprint. Parts can extend beyond the parent; offsets may be negative. Drag its purple outline to move it." MouseLeftButtonDown="GuideSurfaceGrid_OnMouseLeftButtonDown">
+                    <Grid x:Name="GuideSurfaceGrid" Background="#FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="Hand" ToolTip="Select a child part, then click to place it relative to the blue parent footprint. Parts can extend beyond the parent; offsets may be negative. Drag its purple outline to move it." PreviewMouseDown="GuideSurfaceGrid_OnPreviewMouseDown" MouseLeftButtonDown="GuideSurfaceGrid_OnMouseLeftButtonDown">
                         <Canvas x:Name="GuideCellGrid" IsHitTestVisible="False" />
                         <Border x:Name="FootprintOverlay"
                                 HorizontalAlignment="Left"
@@ -66,6 +67,14 @@
                                  StrokeThickness="2"
                                  IsHitTestVisible="False"
                                  Visibility="Collapsed" />
+                        <Ellipse x:Name="CarryAttachmentMarker"
+                                 Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                 Fill="#FB7185" Stroke="#881337" StrokeThickness="2"
+                                 IsHitTestVisible="False" Visibility="Collapsed" />
+                        <Ellipse x:Name="ItemGripMarker"
+                                 Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                 Fill="#34D399" Stroke="#065F46" StrokeThickness="2"
+                                 IsHitTestVisible="False" Visibility="Collapsed" />
                         <Button x:Name="StructuralPartMarker"
                                 Padding="0"
                                 Background="#558B5CF6"
@@ -103,6 +112,8 @@
             </Border>
 
             <Border Grid.Column="1" Margin="12,0,0,0" BorderBrush="#D1D5DB" BorderThickness="1" CornerRadius="4" Padding="10" Background="#FFFFFF">
+                <TabControl x:Name="GuideEditorTabs" SelectedIndex="0" SelectionChanged="GuideEditorTabs_OnSelectionChanged">
+                <TabItem Header="Positioning">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock x:Name="VariantCaption" FontWeight="SemiBold" Text="Selected variant" />
@@ -184,6 +195,64 @@
                     <TextBlock x:Name="StatusTextBlock" Margin="0,10,0,0" Foreground="#6B7280" FontSize="11" TextWrapping="Wrap" />
                 </StackPanel>
                 </ScrollViewer>
+                </TabItem>
+                <TabItem Header="Grip Attachments">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="4">
+                            <TextBlock Margin="0,0,0,8" Foreground="#4B5563" FontSize="11" TextWrapping="Wrap"
+                                       Text="Add and name attachment points or item grips, select one, then click its location in the preview. X/Y are pixels from the unrotated footprint top-left; points may sit outside the footprint. Elevation is separate from room-plane Y." />
+                            <TabControl x:Name="GripKindTabs" SelectionChanged="GripKindTabs_OnSelectionChanged">
+                                <TabItem Header="Actor Attachments">
+                                    <StackPanel Margin="4">
+                                        <DataGrid x:Name="ActorAttachmentPointsGrid" Height="150" AutoGenerateColumns="False" CanUserAddRows="False" SelectionChanged="CarryPointSelection_OnChanged" CellEditEnding="CarryPointCellEditEnding">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                                <DataGridTextColumn Header="X" Binding="{Binding OffsetXPx, UpdateSourceTrigger=PropertyChanged}" Width="48" />
+                                                <DataGridTextColumn Header="Y" Binding="{Binding OffsetYPx, UpdateSourceTrigger=PropertyChanged}" Width="48" />
+                                                <DataGridTextColumn Header="Elevation" Binding="{Binding ElevationPx, UpdateSourceTrigger=PropertyChanged}" Width="65" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,8">
+                                            <Button Width="72" Content="Add point" Click="AddCarryAttachmentPoint_OnClick" />
+                                            <Button Width="104" Margin="6,0,0,0" Content="Remove selected" Click="RemoveCarryAttachmentPoint_OnClick" />
+                                        </StackPanel>
+                                        <TextBlock Margin="0,4,0,4" FontWeight="SemiBold" Text="Attachment directions" />
+                                        <DataGrid x:Name="AttachmentDirectionsGrid" Height="115" AutoGenerateColumns="False" CanUserAddRows="False">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                                <DataGridTextColumn Header="Rotation°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="82" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <Button Width="92" Content="Add direction" Click="AddCarryDirection_OnClick" />
+                                            <Button Width="104" Margin="6,0,0,0" Content="Remove selected" Click="RemoveCarryDirection_OnClick" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </TabItem>
+                                <TabItem Header="Item Grips">
+                                    <StackPanel Margin="4">
+                                        <DataGrid x:Name="ItemGripPointsGrid" Height="210" AutoGenerateColumns="False" CanUserAddRows="False" SelectionChanged="CarryPointSelection_OnChanged" CellEditEnding="CarryPointCellEditEnding">
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                                <DataGridTextColumn Header="X" Binding="{Binding OffsetXPx, UpdateSourceTrigger=PropertyChanged}" Width="42" />
+                                                <DataGridTextColumn Header="Y" Binding="{Binding OffsetYPx, UpdateSourceTrigger=PropertyChanged}" Width="42" />
+                                                <DataGridTextColumn Header="Elevation" Binding="{Binding ElevationPx, UpdateSourceTrigger=PropertyChanged}" Width="58" />
+                                                <DataGridTextColumn Header="Rotation°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="62" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <Button Width="72" Content="Add grip" Click="AddCarryGripPoint_OnClick" />
+                                            <Button Width="104" Margin="6,0,0,0" Content="Remove selected" Click="RemoveCarryGripPoint_OnClick" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </TabItem>
+                            </TabControl>
+                            <TextBlock x:Name="CarryPlacementStatusTextBlock" Margin="0,8,0,0" Foreground="#1D4ED8" FontSize="11" TextWrapping="Wrap" />
+                            <TextBlock x:Name="CarryInputDiagnosticsTextBlock" Margin="0,6,0,0" Foreground="#6B7280" FontSize="9" TextWrapping="Wrap" Text="Click diagnostics will appear here. Log: %TEMP%\StoryboardDesigner.CarryPlacementDiagnostics.log" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+                </TabControl>
             </Border>
         </Grid>
 

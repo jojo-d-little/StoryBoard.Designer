@@ -9847,6 +9847,9 @@ public sealed partial class MainWindowViewModel
                          || !AreEquivalentCueCategoryLists(objectNode.GameObject.InheritParentCueCategories, updated.InheritParentCueCategories)
                          || !AreStructuralPartPlacementsEquivalent(objectNode.GameObject.Placement, updated.StructuralPartPlacement)
                          || !AreStructuralPartPlacementsEquivalent(objectNode.GameObject, updated.StructuralPartPlacements)
+                         || (linkedDefinition is null && (!AreCarryAttachmentPointsEquivalent(objectNode.GameObject.CarryAttachmentPoints, updated.CarryAttachmentPoints)
+                             || !AreCarryAttachmentDirectionsEquivalent(objectNode.GameObject.CarryAttachmentDirections, updated.CarryAttachmentDirections)
+                             || !AreCarryGripPointsEquivalent(objectNode.GameObject.CarryGripPoints, updated.CarryGripPoints)))
                          || !AreEquivalentLightOcclusion(objectNode.GameObject.LightOcclusion, updated.LightOcclusion)
                          || objectNode.GameObject.IsPointLightEnabledDefaultValue != updated.IsPointLightEnabledDefaultValue
                          || (linkedDefinition is null && !AreObjectSoundEmittersEquivalent(objectNode.GameObject.SoundEmitters, updated.SoundEmitters ?? objectNode.GameObject.SoundEmitters))
@@ -9923,6 +9926,12 @@ public sealed partial class MainWindowViewModel
         objectNode.GameObject.ImageRotationDegrees = updated.ImageRotationDegrees;
         objectNode.GameObject.ImageVariants = NormalizeObjectImageVariantsForModel(updated.ImageVariants, updated.FullImagePath);
         objectNode.GameObject.ImageVariantChooserScript = updated.ImageVariantChooserScript?.Trim() ?? string.Empty;
+        if (linkedDefinition is null)
+        {
+            objectNode.GameObject.CarryAttachmentPoints = CloneCarryAttachmentPoints(updated.CarryAttachmentPoints);
+            objectNode.GameObject.CarryAttachmentDirections = CloneCarryAttachmentDirections(updated.CarryAttachmentDirections);
+            objectNode.GameObject.CarryGripPoints = CloneCarryGripPoints(updated.CarryGripPoints);
+        }
         objectNode.GameObject.LockOperationRequirements = CloneLockOperationRequirements(updated.LockOperationRequirements);
         objectNode.GameObject.PointLight = LightingModelCloner.ClonePointLight(updated.PointLight);
         ApplyParticleEffectAndVariables(objectNode.GameObject, updated);
@@ -10097,6 +10106,9 @@ public sealed partial class MainWindowViewModel
             ImageVariantChooserScript = settings.ImageVariantChooserScript,
             SoundEmitters = settings.SoundEmitters.Select(CloneObjectSoundEmitter).ToList(),
             LockOperationRequirements = CloneLockOperationRequirements(settings.LockOperationRequirements),
+            CarryAttachmentPoints = CloneCarryAttachmentPoints(settings.CarryAttachmentPoints),
+            CarryAttachmentDirections = CloneCarryAttachmentDirections(settings.CarryAttachmentDirections),
+            CarryGripPoints = CloneCarryGripPoints(settings.CarryGripPoints),
             IsPartOfParent = settings.IsPartOfParent,
             StructuralPartPlacement = structuralPlacement,
             InheritParentCueCategories = settings.InheritParentCueCategories?.ToList()
@@ -10205,7 +10217,10 @@ public sealed partial class MainWindowViewModel
                     anchorKeys: new[] { "currentRoom", "currentArea", "currentCountry", "currentPlanet", "currentPhase", "activePlayer" }),
                 ParticleEffectVariablePickerContext: CreateParticleEffectVariablePickerContext(gameObject),
                 ParticleEffectNewComputedVariableFactory: CreateParticleEffectNewComputedVariableFactory(gameObject),
-                StructuralPartPlacements: CreateStructuralPartPlacementEditItems(gameObject));
+                StructuralPartPlacements: CreateStructuralPartPlacementEditItems(gameObject),
+                CarryAttachmentPoints: gameObject.CarryAttachmentPoints,
+                CarryAttachmentDirections: gameObject.CarryAttachmentDirections,
+                CarryGripPoints: gameObject.CarryGripPoints);
         }
 
         return new ObjectBasicPropertiesEditRequest(
@@ -10288,7 +10303,10 @@ public sealed partial class MainWindowViewModel
                 anchorKeys: new[] { "currentRoom", "currentArea", "currentCountry", "currentPlanet", "currentPhase", "activePlayer" }),
             ParticleEffectVariablePickerContext: CreateParticleEffectVariablePickerContext(gameObject),
             ParticleEffectNewComputedVariableFactory: CreateParticleEffectNewComputedVariableFactory(gameObject),
-            StructuralPartPlacements: CreateStructuralPartPlacementEditItems(gameObject));
+            StructuralPartPlacements: CreateStructuralPartPlacementEditItems(gameObject),
+            CarryAttachmentPoints: CloneCarryAttachmentPoints(gameObject.CarryAttachmentPoints),
+            CarryAttachmentDirections: CloneCarryAttachmentDirections(gameObject.CarryAttachmentDirections),
+            CarryGripPoints: CloneCarryGripPoints(gameObject.CarryGripPoints));
     }
 
     private static bool AreEquivalentImageVariants(IReadOnlyList<ObjectImageVariant>? left, IReadOnlyList<ObjectImageVariant>? right)
@@ -10556,6 +10574,25 @@ public sealed partial class MainWindowViewModel
         return normalizedLeft.SequenceEqual(normalizedRight, StringComparer.OrdinalIgnoreCase);
     }
 
+    private static bool AreCarryAttachmentPointsEquivalent(IReadOnlyList<CarryAttachmentPoint>? left, IReadOnlyList<CarryAttachmentPoint>? right) =>
+        (left ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx))
+            .SequenceEqual((right ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx)));
+
+    private static bool AreCarryAttachmentDirectionsEquivalent(IReadOnlyList<CarryAttachmentDirection>? left, IReadOnlyList<CarryAttachmentDirection>? right) =>
+        (left ?? Array.Empty<CarryAttachmentDirection>()).Select(item => (item.Id, item.Name, item.RotationDegrees))
+            .SequenceEqual((right ?? Array.Empty<CarryAttachmentDirection>()).Select(item => (item.Id, item.Name, item.RotationDegrees)));
+
+    private static bool AreCarryGripPointsEquivalent(IReadOnlyList<CarryGripPoint>? left, IReadOnlyList<CarryGripPoint>? right) =>
+        (left ?? Array.Empty<CarryGripPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx, item.RotationDegrees))
+            .SequenceEqual((right ?? Array.Empty<CarryGripPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx, item.RotationDegrees)));
+
+    private static List<CarryAttachmentPoint> CloneCarryAttachmentPoints(IEnumerable<CarryAttachmentPoint>? source) =>
+        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint { Id = item.Id, Name = item.Name, OffsetXPx = item.OffsetXPx, OffsetYPx = item.OffsetYPx, ElevationPx = item.ElevationPx }).ToList();
+    private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
+        (source ?? Array.Empty<CarryAttachmentDirection>()).Select(item => new CarryAttachmentDirection { Id = item.Id, Name = item.Name, RotationDegrees = item.RotationDegrees }).ToList();
+    private static List<CarryGripPoint> CloneCarryGripPoints(IEnumerable<CarryGripPoint>? source) =>
+        (source ?? Array.Empty<CarryGripPoint>()).Select(item => new CarryGripPoint { Id = item.Id, Name = item.Name, OffsetXPx = item.OffsetXPx, OffsetYPx = item.OffsetYPx, ElevationPx = item.ElevationPx, RotationDegrees = item.RotationDegrees }).ToList();
+
     private string BuildLinkedInstanceEditNotice(GameObject gameObject)
     {
         if (!TryResolveLinkedBaseObjectScopePath(gameObject, out var basePath))
@@ -10683,6 +10720,9 @@ public sealed partial class MainWindowViewModel
                          || !AreEquivalentCueCategoryLists(objectNode.GameObject.InheritParentCueCategories, updated.InheritParentCueCategories)
                          || !AreStructuralPartPlacementsEquivalent(objectNode.GameObject.Placement, updated.StructuralPartPlacement)
                          || !AreStructuralPartPlacementsEquivalent(objectNode.GameObject, updated.StructuralPartPlacements)
+                         || (linkedDefinition is null && (!AreCarryAttachmentPointsEquivalent(objectNode.GameObject.CarryAttachmentPoints, updated.CarryAttachmentPoints)
+                             || !AreCarryAttachmentDirectionsEquivalent(objectNode.GameObject.CarryAttachmentDirections, updated.CarryAttachmentDirections)
+                             || !AreCarryGripPointsEquivalent(objectNode.GameObject.CarryGripPoints, updated.CarryGripPoints)))
                          || (linkedDefinition is null && updated.SoundEmitters is not null && !AreObjectSoundEmittersEquivalent(objectNode.GameObject.SoundEmitters, updated.SoundEmitters))
                          || hasDescriptionOverrideChange;
 
@@ -10749,6 +10789,12 @@ public sealed partial class MainWindowViewModel
         objectNode.GameObject.ImageRotationDegrees = updated.ImageRotationDegrees;
         objectNode.GameObject.ImageVariants = NormalizeObjectImageVariantsForModel(updated.ImageVariants, updated.FullImagePath);
         objectNode.GameObject.ImageVariantChooserScript = updated.ImageVariantChooserScript?.Trim() ?? string.Empty;
+        if (linkedDefinition is null)
+        {
+            objectNode.GameObject.CarryAttachmentPoints = CloneCarryAttachmentPoints(updated.CarryAttachmentPoints);
+            objectNode.GameObject.CarryAttachmentDirections = CloneCarryAttachmentDirections(updated.CarryAttachmentDirections);
+            objectNode.GameObject.CarryGripPoints = CloneCarryGripPoints(updated.CarryGripPoints);
+        }
         objectNode.GameObject.LightOcclusion = LightingModelCloner.CloneLightOcclusion(updated.LightOcclusion);
         ApplyParticleEffectAndVariables(objectNode.GameObject, updated);
         objectNode.GameObject.IsPartOfParent = updated.IsPartOfParent;
@@ -13444,6 +13490,9 @@ public sealed partial class MainWindowViewModel
             StackScaleStepOverride = template.StackScaleStepOverride,
             MinStackScaleOverride = template.MinStackScaleOverride,
             MovementRestrictions = CloneMovementRestrictions(template.MovementRestrictions),
+            CarryAttachmentPoints = CloneCarryAttachmentPoints(template.CarryAttachmentPoints),
+            CarryAttachmentDirections = CloneCarryAttachmentDirections(template.CarryAttachmentDirections),
+            CarryGripPoints = CloneCarryGripPoints(template.CarryGripPoints),
             ImageVariants = template.ImageVariants.Select(variant => new ObjectImageVariant
             {
                 VariantName = variant.VariantName,
@@ -13832,7 +13881,10 @@ public sealed partial class MainWindowViewModel
                     anchorKeys: new[] { "currentRoom", "currentArea", "currentCountry", "currentPlanet", "currentPhase", "activePlayer" }),
                 ParticleEffectVariablePickerContext: CreateParticleEffectVariablePickerContext(target),
                 ParticleEffectNewComputedVariableFactory: CreateParticleEffectNewComputedVariableFactory(target),
-                StructuralPartPlacements: CreateStructuralPartPlacementEditItems(target));
+                StructuralPartPlacements: CreateStructuralPartPlacementEditItems(target),
+                CarryAttachmentPoints: CloneCarryAttachmentPoints(target.CarryAttachmentPoints),
+                CarryAttachmentDirections: CloneCarryAttachmentDirections(target.CarryAttachmentDirections),
+                CarryGripPoints: CloneCarryGripPoints(target.CarryGripPoints));
 
         if (!_treeContextInteractionService.TryEditObjectBasicProperties(initial, out var updated))
         {
@@ -13939,6 +13991,9 @@ public sealed partial class MainWindowViewModel
         target.ImageRotationDegrees = updated.ImageRotationDegrees;
         target.ImageVariants = NormalizeObjectImageVariantsForModel(updated.ImageVariants, updated.FullImagePath);
         target.ImageVariantChooserScript = updated.ImageVariantChooserScript?.Trim() ?? string.Empty;
+        target.CarryAttachmentPoints = CloneCarryAttachmentPoints(updated.CarryAttachmentPoints);
+        target.CarryAttachmentDirections = CloneCarryAttachmentDirections(updated.CarryAttachmentDirections);
+        target.CarryGripPoints = CloneCarryGripPoints(updated.CarryGripPoints);
         target.LockOperationRequirements = CloneLockOperationRequirements(updated.LockOperationRequirements);
         if (updated.SoundEmitters is not null)
         {

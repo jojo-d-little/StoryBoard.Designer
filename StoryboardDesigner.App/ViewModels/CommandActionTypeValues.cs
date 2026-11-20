@@ -5,7 +5,7 @@ namespace StoryboardDesigner.App.ViewModels;
 
 public static class CommandActionTypeValues
 {
-    public static IReadOnlyList<CommandActionType> All { get; } = AddConfiguredPushAction(
+    public static IReadOnlyList<CommandActionType> All { get; } = AddConfiguredTransportActions(
     [
         CommandActionType.LinkedActions,
         CommandActionType.Synonym,
@@ -54,7 +54,7 @@ public static class CommandActionTypeValues
         CommandActionType.BreakCompositeItem
     ]);
 
-    public static IReadOnlyList<CommandActionType> LinkedFlowAllowed { get; } = AddConfiguredPushAction(
+    public static IReadOnlyList<CommandActionType> LinkedFlowAllowed { get; } = AddConfiguredTransportActions(
     [
         CommandActionType.LinkedActions,
         CommandActionType.EchoMessage,
@@ -102,17 +102,27 @@ public static class CommandActionTypeValues
         CommandActionType.BreakCompositeItem
     ]);
 
-    private static IReadOnlyList<CommandActionType> AddConfiguredPushAction(IReadOnlyList<CommandActionType> values)
+    private static IReadOnlyList<CommandActionType> AddConfiguredTransportActions(IReadOnlyList<CommandActionType> values)
     {
-        if (!ActionManifestCatalog.Actions.Any(definition =>
+        var result = values.ToList();
+        if (ActionManifestCatalog.Actions.Any(definition =>
             string.Equals(definition.ActionType, nameof(CommandActionType.PushRoomObjectOnGrid), StringComparison.OrdinalIgnoreCase)))
         {
-            return values;
+            var moveIndex = result.IndexOf(CommandActionType.MoveRoomObjectOnGrid);
+            result.Insert(moveIndex < 0 ? result.Count : moveIndex + 1, CommandActionType.PushRoomObjectOnGrid);
         }
-
-        var result = values.ToList();
-        var moveIndex = result.IndexOf(CommandActionType.MoveRoomObjectOnGrid);
-        result.Insert(moveIndex < 0 ? result.Count : moveIndex + 1, CommandActionType.PushRoomObjectOnGrid);
+        if (ActionManifestCatalog.Actions.Any(definition =>
+            string.Equals(definition.ActionType, nameof(CommandActionType.DropCarriedObject), StringComparison.OrdinalIgnoreCase)))
+        {
+            var putIndex = result.IndexOf(CommandActionType.PutObjectInContainer);
+            result.Insert(putIndex < 0 ? result.Count : putIndex + 1, CommandActionType.DropCarriedObject);
+        }
+        if (ActionManifestCatalog.Actions.Any(definition =>
+            string.Equals(definition.ActionType, nameof(CommandActionType.CarryObject), StringComparison.OrdinalIgnoreCase)))
+        {
+            var putIndex = result.IndexOf(CommandActionType.PutObjectInContainer);
+            result.Insert(putIndex < 0 ? result.Count : putIndex + 1, CommandActionType.CarryObject);
+        }
         return result;
     }
 }

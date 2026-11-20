@@ -9,6 +9,220 @@ namespace StoryboardDesigner.App.Tests;
 public sealed class JsonExportServicePayloadTypeDiscriminatorTests
 {
     [Fact]
+    public void CarryObject_SaveReopenCloneAndExport_PreservesOmittedOverridesAndRequiredAttachment()
+    {
+        var service = new JsonExportService();
+        var retainedFixtureRoot = Environment.GetEnvironmentVariable("STORYBOARD_CARRY_FIXTURE_OUT");
+        var tempRoot = string.IsNullOrWhiteSpace(retainedFixtureRoot)
+            ? Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"))
+            : Path.GetFullPath(retainedFixtureRoot);
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var pointId = Guid.NewGuid();
+            var directionId = Guid.NewGuid();
+            var carry = new CommandAction
+            {
+                Name = "Carry item",
+                ActionType = CommandActionType.CarryObject,
+                Payload = new CarryObjectPayload(null, null, new CarryAttachmentSelection(pointId, directionId))
+            };
+            var room = new Room { Name = "Room", AvailableActions = [carry] };
+            var project = new ProjectModel
+            {
+                Name = "CarryRoundTrip",
+                PlayerCharacterObjectName = "Carrier",
+                GameObjects =
+                [
+                    new GameObject
+                    {
+                        Name = "Carrier",
+                        Variables = [new GamePropertyDefinition { Name = "isPlayer", DefaultValue = "true" }],
+                        IsContainer = true,
+                        ContainerPointsDefaultValue = 10,
+                        CarryAttachmentPoints =
+                        [
+                            new CarryAttachmentPoint { Id = pointId, Name = "Right hand", OffsetXPx = 0, OffsetYPx = 0, ElevationPx = 30 },
+                            new CarryAttachmentPoint { Name = "Left hand", OffsetXPx = 20, OffsetYPx = 20, ElevationPx = 30 },
+                            new CarryAttachmentPoint { Name = "Back", OffsetXPx = 0, OffsetYPx = -8, ElevationPx = 30 }
+                        ],
+                        CarryAttachmentDirections =
+                        [
+                            new CarryAttachmentDirection { Id = directionId, Name = "Forward", RotationDegrees = 0 },
+                            new CarryAttachmentDirection { Name = "Down", RotationDegrees = 90 },
+                            new CarryAttachmentDirection { Name = "Up", RotationDegrees = -90 }
+                        ],
+                        CarryGripPoints =
+                        [
+                            new CarryGripPoint { Name = "Suitcase handle", OffsetXPx = 0, OffsetYPx = 0, ElevationPx = 10, RotationDegrees = 0 },
+                            new CarryGripPoint { Name = "Backpack strap", OffsetXPx = 20, OffsetYPx = 20, ElevationPx = 10, RotationDegrees = 12 }
+                        ]
+                    }
+                ],
+                Planets = [new Planet { Name = "Planet", Countries = [new Country { Name = "Country", Areas = [new Area { Name = "Area", Rooms = [room] }] }] }]
+            };
+            var projectPath = Path.Combine(tempRoot, "CarryRoundTrip.sbe.json");
+
+            service.SaveProjectModel(projectPath, project);
+            var roomPath = Path.Combine(BuildRoomsFolderPath(projectPath), $"{room.Id:N}.room.json");
+            using (var saved = JsonDocument.Parse(File.ReadAllText(roomPath, Encoding.UTF8)))
+            {
+                var payload = saved.RootElement.GetProperty("availableGameActions")[0].GetProperty("payload");
+                Assert.False(payload.TryGetProperty("actor", out _));
+                Assert.False(payload.TryGetProperty("item", out _));
+                Assert.Equal(pointId, payload.GetProperty("carryAttachment").GetProperty("attachmentPointId").GetGuid());
+                Assert.Equal(directionId, payload.GetProperty("carryAttachment").GetProperty("attachmentDirectionId").GetGuid());
+            }
+
+            var reopened = Assert.IsType<ProjectModel>(service.TryLoadProjectModel(projectPath));
+            var reopenedAction = Assert.Single(reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().AvailableActions);
+            var reopenedPayload = Assert.IsType<CarryObjectPayload>(reopenedAction.Payload);
+            Assert.Null(reopenedPayload.Actor);
+            Assert.Null(reopenedPayload.Item);
+            Assert.Equal(pointId, reopenedPayload.CarryAttachment.AttachmentPointId);
+            Assert.Equal(directionId, reopenedPayload.CarryAttachment.AttachmentDirectionId);
+            var reopenedCarrier = Assert.Single(reopened.GameObjects);
+            Assert.Equal(new[] { "Right hand", "Left hand", "Back" }, reopenedCarrier.CarryAttachmentPoints.Select(point => point.Name));
+            Assert.Equal(0, reopenedCarrier.CarryAttachmentPoints[0].OffsetXPx);
+            Assert.Equal(0, reopenedCarrier.CarryAttachmentPoints[0].OffsetYPx);
+            Assert.Equal(20, reopenedCarrier.CarryAttachmentPoints[1].OffsetXPx);
+            Assert.Equal(20, reopenedCarrier.CarryAttachmentPoints[1].OffsetYPx);
+            Assert.Equal(0, reopenedCarrier.CarryAttachmentPoints[2].OffsetXPx);
+            Assert.Equal(-8, reopenedCarrier.CarryAttachmentPoints[2].OffsetYPx);
+            Assert.Equal(30, reopenedCarrier.CarryAttachmentPoints[0].ElevationPx);
+            Assert.Equal(new[] { "Forward", "Down", "Up" }, reopenedCarrier.CarryAttachmentDirections.Select(direction => direction.Name));
+            Assert.Equal(new[] { "Suitcase handle", "Backpack strap" }, reopenedCarrier.CarryGripPoints.Select(grip => grip.Name));
+            Assert.Equal(0, reopenedCarrier.CarryGripPoints[0].OffsetXPx);
+            Assert.Equal(0, reopenedCarrier.CarryGripPoints[0].OffsetYPx);
+            Assert.Equal(20, reopenedCarrier.CarryGripPoints[1].OffsetXPx);
+            Assert.Equal(20, reopenedCarrier.CarryGripPoints[1].OffsetYPx);
+            Assert.Equal(10, reopenedCarrier.CarryGripPoints[0].ElevationPx);
+            Assert.Equal(40, reopened.RoomDesignerGridCellSize);
+
+            var clonedAction = new CommandAction { ActionType = reopenedAction.ActionType, Payload = reopenedAction.CreatePayloadSnapshot() };
+            var clonedPayload = Assert.IsType<CarryObjectPayload>(clonedAction.Payload);
+            Assert.Null(clonedPayload.Actor);
+            Assert.Null(clonedPayload.Item);
+            Assert.Equal(reopenedPayload.CarryAttachment, clonedPayload.CarryAttachment);
+
+            service.ExportCleanProjectV1(projectPath, reopened);
+            var runtimeRoomPath = Path.Combine(tempRoot, "GameRuntimeJson", "Room", room.Id.ToString("D").ToUpperInvariant() + ".runtime.json");
+            using var runtime = JsonDocument.Parse(File.ReadAllText(runtimeRoomPath, Encoding.UTF8));
+            var runtimePayload = runtime.RootElement.GetProperty("availableGameActions")[0].GetProperty("payload");
+            Assert.False(runtimePayload.TryGetProperty("actor", out _));
+            Assert.False(runtimePayload.TryGetProperty("item", out _));
+            Assert.Equal(pointId, runtimePayload.GetProperty("carryAttachment").GetProperty("attachmentPointId").GetGuid());
+            Assert.Equal(directionId, runtimePayload.GetProperty("carryAttachment").GetProperty("attachmentDirectionId").GetGuid());
+
+            var authoringObjectPath = Path.Combine(tempRoot, "GameObject", $"{reopenedCarrier.ObjectId:N}.object.json");
+            using (var authoringObject = JsonDocument.Parse(File.ReadAllText(authoringObjectPath, Encoding.UTF8)))
+            {
+                AssertCarryCoordinatesUnchanged(authoringObject.RootElement.GetProperty("appearance"));
+            }
+
+            var runtimeObjectPath = Path.Combine(tempRoot, "GameRuntimeJson", "GameObject", reopenedCarrier.ObjectId.ToString("D").ToUpperInvariant() + ".runtime.json");
+            using (var runtimeObject = JsonDocument.Parse(File.ReadAllText(runtimeObjectPath, Encoding.UTF8)))
+            {
+                AssertCarryCoordinatesUnchanged(runtimeObject.RootElement.GetProperty("appearance"));
+            }
+        }
+        finally
+        {
+            if (string.IsNullOrWhiteSpace(retainedFixtureRoot) && Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    private static void AssertCarryCoordinatesUnchanged(JsonElement appearance)
+    {
+        var points = appearance.GetProperty("carryAttachmentPoints");
+        Assert.Equal(0, points[0].GetProperty("offsetXPx").GetDouble());
+        Assert.Equal(0, points[0].GetProperty("offsetYPx").GetDouble());
+        Assert.Equal(20, points[1].GetProperty("offsetXPx").GetDouble());
+        Assert.Equal(20, points[1].GetProperty("offsetYPx").GetDouble());
+        Assert.Equal(0, points[2].GetProperty("offsetXPx").GetDouble());
+        Assert.Equal(-8, points[2].GetProperty("offsetYPx").GetDouble());
+
+        var grips = appearance.GetProperty("carryGripPoints");
+        Assert.Equal(0, grips[0].GetProperty("offsetXPx").GetDouble());
+        Assert.Equal(0, grips[0].GetProperty("offsetYPx").GetDouble());
+        Assert.Equal(20, grips[1].GetProperty("offsetXPx").GetDouble());
+        Assert.Equal(20, grips[1].GetProperty("offsetYPx").GetDouble());
+    }
+
+    [Fact]
+    public void DropCarriedObject_SaveReopenCloneAndExport_PreservesOptionalOverridesAndStackPayload()
+    {
+        var service = new JsonExportService();
+        var tempRoot = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var drop = new CommandAction
+            {
+                Name = "Drop carried item",
+                ActionType = CommandActionType.DropCarriedObject,
+                Payload = new DropCarriedObjectPayload()
+            };
+            var stack = new CommandAction
+            {
+                Name = "Stack onto target",
+                ActionType = CommandActionType.StackRoomObjectOnAnother,
+                Payload = new StackRoomObjectOnAnotherPayload("movement.speed.slow")
+            };
+            var room = new Room { Name = "Room", AvailableActions = [drop, stack] };
+            var project = new ProjectModel
+            {
+                Name = "DropRoundTrip",
+                Planets = [new Planet { Name = "Planet", Countries = [new Country { Name = "Country", Areas = [new Area { Name = "Area", Rooms = [room] }] }] }]
+            };
+            var projectPath = Path.Combine(tempRoot, "DropRoundTrip.sbe.json");
+
+            service.SaveProjectModel(projectPath, project);
+            var roomPath = Path.Combine(BuildRoomsFolderPath(projectPath), $"{room.Id:N}.room.json");
+            using (var saved = JsonDocument.Parse(File.ReadAllText(roomPath, Encoding.UTF8)))
+            {
+                var actions = saved.RootElement.GetProperty("availableGameActions").EnumerateArray().ToList();
+                var dropPayload = actions.Single(action => action.GetProperty("actionType").GetString() == "DropCarriedObject").GetProperty("payload");
+                Assert.False(dropPayload.TryGetProperty("actor", out _));
+                Assert.False(dropPayload.TryGetProperty("item", out _));
+                Assert.False(dropPayload.TryGetProperty("directionToken", out _));
+                var stackPayload = actions.Single(action => action.GetProperty("actionType").GetString() == "StackRoomObjectOnAnother").GetProperty("payload");
+                Assert.Equal("movement.speed.slow", stackPayload.GetProperty("movementEffectKey").GetString());
+            }
+
+            var reopened = Assert.IsType<ProjectModel>(service.TryLoadProjectModel(projectPath));
+            var reopenedActions = reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().AvailableActions;
+            var reopenedDrop = reopenedActions.Single(action => action.ActionType == CommandActionType.DropCarriedObject);
+            var dropPayloadModel = Assert.IsType<DropCarriedObjectPayload>(reopenedDrop.Payload);
+            Assert.Null(dropPayloadModel.Actor);
+            Assert.Null(dropPayloadModel.Item);
+            Assert.Null(dropPayloadModel.DirectionToken);
+            var clonedDrop = new CommandAction { ActionType = reopenedDrop.ActionType, Payload = reopenedDrop.CreatePayloadSnapshot() };
+            var clonedDropPayload = Assert.IsType<DropCarriedObjectPayload>(clonedDrop.Payload);
+            Assert.Null(clonedDropPayload.Actor);
+            Assert.Null(clonedDropPayload.Item);
+            Assert.Null(clonedDropPayload.DirectionToken);
+            Assert.Equal("movement.speed.slow", Assert.IsType<StackRoomObjectOnAnotherPayload>(
+                reopenedActions.Single(action => action.ActionType == CommandActionType.StackRoomObjectOnAnother).Payload).MovementEffectKey);
+
+            service.ExportCleanProjectV1(projectPath, reopened);
+            var runtimeRoomPath = Path.Combine(tempRoot, "GameRuntimeJson", "Room", room.Id.ToString("D").ToUpperInvariant() + ".runtime.json");
+            using var runtime = JsonDocument.Parse(File.ReadAllText(runtimeRoomPath, Encoding.UTF8));
+            var runtimeActions = runtime.RootElement.GetProperty("availableGameActions").EnumerateArray().ToList();
+            var runtimeDropPayload = runtimeActions.Single(action => action.GetProperty("actionType").GetString() == "DropCarriedObject").GetProperty("payload");
+            Assert.False(runtimeDropPayload.TryGetProperty("actor", out _));
+            Assert.False(runtimeDropPayload.TryGetProperty("item", out _));
+            Assert.False(runtimeDropPayload.TryGetProperty("directionToken", out _));
+            var runtimeStackPayload = runtimeActions.Single(action => action.GetProperty("actionType").GetString() == "StackRoomObjectOnAnother").GetProperty("payload");
+            Assert.Equal("movement.speed.slow", runtimeStackPayload.GetProperty("movementEffectKey").GetString());
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ClearActiveRoomObjects_ImportsBothAlias_AndExportsCanonicalAll()
     {
         var service = new JsonExportService();

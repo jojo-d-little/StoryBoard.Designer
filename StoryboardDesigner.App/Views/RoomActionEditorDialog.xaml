@@ -620,21 +620,42 @@
                 </Grid>
 
                 <Grid x:Name="PutObjectInContainerEditorPanel" Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Grid.Row="0"
-                               Grid.Column="0"
-                               Grid.ColumnSpan="2"
-                               Margin="0,0,0,10"
-                               Foreground="#4B5563"
-                               TextWrapping="Wrap"
+                    <TextBlock Foreground="#4B5563" TextWrapping="Wrap"
                                Text="Container target is resolved from the command secondary object (for example: put key in knapsack)." />
+                </Grid>
+
+                <Grid x:Name="CarryObjectEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
+                               Text="Choose the authored attachment point and direction. Actor and item overrides may be left blank for command resolution." />
+                    <TextBlock Grid.Row="1" Text="Actor Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="CarryActorTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: CurrentPlayer or actor UUID." />
+                    <TextBlock Grid.Row="2" Text="Item Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="CarryItemTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: ThisObject, CurrentPlayer or placed object UUID." />
+                    <TextBlock Grid.Row="3" Text="Attachment Point" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="CarryAttachmentPointComboBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Choose an authored point on the carrier." />
+                    <TextBlock Grid.Row="4" Text="Attachment Direction" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="CarryAttachmentDirectionComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Choose an authored direction on the same carrier." />
+                </Grid>
+
+                <Grid x:Name="DropCarriedObjectEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
+                               Text="Leave overrides blank for a reusable Drop action. The command resolves the active player, named carried item and optional floor direction; explicit drop-onto uses CheckReach followed by Stack." />
+                    <TextBlock Grid.Row="1" Text="Actor Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="DropActorTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: CurrentPlayer or actor UUID." />
+                    <TextBlock Grid.Row="2" Text="Item Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="DropItemTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: ThisObject, CurrentPlayer or placed object UUID." />
+                    <TextBlock Grid.Row="3" Text="Direction Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="DropDirectionTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional floor direction; blank uses the command or nearby-placement search." />
+                    <TextBlock Grid.Row="4" Text="Movement Effect" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="DropMovementEffectComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" ToolTip="Optional presentation effect key." />
                 </Grid>
 
                 <Grid x:Name="MoveRoomObjectOnGridEditorPanel" Visibility="Collapsed">

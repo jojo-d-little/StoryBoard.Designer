@@ -352,6 +352,94 @@ public sealed class InteractionReachAuthoringTests(ITestOutputHelper output)
         Assert.Throws<ArgumentOutOfRangeException>(() => obj.ApplyReachDefaults(double.PositiveInfinity, 0));
     }
 
+    [Fact]
+    public void CarryObject_RequiresExistingPointAndDirectionFromSameCarrier()
+    {
+        var room = new Room { Name = "Room" };
+        var project = Project(room);
+        var action = new CommandAction { Name = "Carry item", ActionType = CommandActionType.CarryObject };
+        var context = ValidationRuleTestContext.Create(project) with
+        {
+            CandidateNode = new ValidationActionCandidateNode(action, room, "Room")
+        };
+
+        var missing = new CarryObjectPayloadRule().Evaluate(context).Select(issue => issue.Description).ToList();
+        Assert.Contains(missing, message => message.Contains("attachment point", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(missing, message => message.Contains("attachment direction", StringComparison.OrdinalIgnoreCase));
+
+        var pointId = Guid.NewGuid();
+        var directionId = Guid.NewGuid();
+        var carrier = new GameObject
+        {
+            Name = "Carrier",
+            CarryAttachmentPoints = [new CarryAttachmentPoint { Id = pointId, Name = "Right hand" }],
+            CarryAttachmentDirections = [new CarryAttachmentDirection { Id = directionId, Name = "Forward" }]
+        };
+        project.GameObjects.Add(carrier);
+        action.Payload = new CarryObjectPayload(null, null, new CarryAttachmentSelection(pointId, directionId));
+        context = ValidationRuleTestContext.Create(project) with
+        {
+            CandidateNode = new ValidationActionCandidateNode(action, room, "Room")
+        };
+        Assert.Empty(new CarryObjectPayloadRule().Evaluate(context));
+
+        var otherCarrier = new GameObject
+        {
+            Name = "Other carrier",
+            CarryAttachmentDirections = [new CarryAttachmentDirection { Id = Guid.NewGuid(), Name = "Forward" }]
+        };
+        project.GameObjects.Add(otherCarrier);
+        var invalidDirection = otherCarrier.CarryAttachmentDirections.Single().Id;
+        action.Payload = new CarryObjectPayload(null, null, new CarryAttachmentSelection(pointId, invalidDirection));
+        context = ValidationRuleTestContext.Create(project) with
+        {
+            CandidateNode = new ValidationActionCandidateNode(action, room, "Room")
+        };
+        Assert.Contains(new CarryObjectPayloadRule().Evaluate(context), issue =>
+            issue.Description.Contains("same carrier", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void CarryObject_ActualDialogShowsInputsAndSavesSelectedAuthoredPointAndDirection() => OnSta(() =>
+    {
+        var pointId = Guid.NewGuid();
+        var directionId = Guid.NewGuid();
+        var carrier = new GameObject
+        {
+            Name = "Carrier",
+            CarryAttachmentPoints = [new CarryAttachmentPoint { Id = pointId, Name = "Right hand" }],
+            CarryAttachmentDirections = [new CarryAttachmentDirection { Id = directionId, Name = "Forward" }]
+        };
+        var room = new Room { Name = "Room" };
+        var project = Project(room);
+        project.GameObjects.Add(carrier);
+        ScopeHierarchy.AttachParents(project);
+        var action = new CommandAction { Name = "Carry item", ActionType = CommandActionType.CarryObject };
+        var dialog = ActionDialog(project, room, action);
+
+        Show(dialog, () =>
+        {
+            var editorBorder = (Border)dialog.FindName("ActionSpecificEditorBorder");
+            var pointInput = (ComboBox)dialog.FindName("CarryAttachmentPointComboBox");
+            var directionInput = (ComboBox)dialog.FindName("CarryAttachmentDirectionComboBox");
+            Assert.Equal(Visibility.Visible, editorBorder.Visibility);
+            Assert.Equal(Visibility.Visible, pointInput.Visibility);
+            Assert.Equal(Visibility.Visible, directionInput.Visibility);
+            Assert.True(pointInput.IsEditable);
+            Assert.Contains(pointInput.Items.Cast<object>(), choice => (Guid)choice.GetType().GetProperty("Id")!.GetValue(choice)! == pointId);
+
+            pointInput.SelectedValue = pointId;
+            directionInput.SelectedValue = directionId;
+            Click(dialog, "Save");
+        });
+
+        var payload = Assert.IsType<CarryObjectPayload>(action.Payload);
+        Assert.Null(payload.Actor);
+        Assert.Null(payload.Item);
+        Assert.Equal(pointId, payload.CarryAttachment.AttachmentPointId);
+        Assert.Equal(directionId, payload.CarryAttachment.AttachmentDirectionId);
+    });
+
     private static ProjectModel Project(Room room) => new()
     {
         Name = "InteractionReach",

@@ -1,9 +1,27 @@
 using StoryboardDesigner.App.Services;
+using StoryboardDesigner.App.ViewModels;
 
 namespace StoryboardDesigner.App.Tests;
 
 public sealed class ActionManifestCatalogTests
 {
+    [Fact]
+    public void DeliveredCarryManifest_SeparatesCarryFromContainerPut()
+    {
+        var carry = ActionManifestCatalog.GetAction(nameof(CommandActionType.CarryObject));
+        var putResults = ActionManifestCatalog.GetSupportedResultCodes(CommandActionType.PutObjectInContainer)
+            .Select(static result => result.Token).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.Equal(nameof(CommandActionType.CarryObject), carry.ActionType);
+        Assert.Contains(CommandActionType.CarryObject, CommandActionTypeValues.All);
+        Assert.Contains(CommandActionType.DropCarriedObject, CommandActionTypeValues.All);
+        Assert.DoesNotContain("MissingAttachmentPoint", putResults);
+        Assert.DoesNotContain("InvalidActor", putResults);
+        Assert.DoesNotContain("TransportConflict", putResults);
+        Assert.Contains(ActionManifestCatalog.GetSupportedResultCodes(CommandActionType.CarryObject),
+            result => string.Equals(result.Token, "MissingAttachmentPoint", StringComparison.OrdinalIgnoreCase));
+    }
+
     [Fact]
     public void Load_MissingIndex_ReportsRequiredManifestLocationAndCause()
     {

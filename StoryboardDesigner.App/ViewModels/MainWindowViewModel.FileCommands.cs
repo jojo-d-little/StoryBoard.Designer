@@ -1953,6 +1953,7 @@ public sealed partial class MainWindowViewModel
         registry.Register(new SequenceActionTargetExistsRule());
         registry.Register(new CheckCommandContextPayloadRule());
         registry.Register(new CheckReachPayloadRule());
+        registry.Register(new CarryObjectPayloadRule());
         registry.Register(new InteractionReachDefaultsRule());
         registry.Register(new SetPhaseTargetExistsRule());
         registry.Register(new MovementPresentationEffectKeyRule());

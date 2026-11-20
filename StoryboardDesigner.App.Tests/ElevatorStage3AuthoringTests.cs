@@ -182,6 +182,12 @@ public sealed class ElevatorStage3AuthoringTests
         Assert.False(name.CanWrite);
         var objectName = Assert.Single(choices, choice => choice.OwnerId == placedObject.ObjectId && choice.PropertyName == "nameInGame");
         Assert.False(objectName.CanWrite);
+        var carrying = Assert.Single(choices, choice => choice.OwnerId == placedObject.ObjectId && choice.PropertyName == "isCurrentlyBeingCarried");
+        Assert.True(carrying.IsEngineProperty);
+        Assert.False(carrying.CanWrite);
+        Assert.Equal(GamePropertyValueRestriction.TrueFalse, carrying.ValueRestriction);
+        Assert.Contains(carrying, ActionPropertyChoiceFilter.Filter([carrying], booleanOnly: true));
+        Assert.Empty(ActionPropertyChoiceFilter.Filter([carrying], booleanOnly: true, requireWritable: true));
         var scale = Assert.Single(choices, choice => choice.OwnerId == placedObject.ObjectId && choice.PropertyName == "additionalSituationalScale");
         Assert.True(scale.CanWrite);
         Assert.Equal(GamePropertyValueRestriction.Numeric, scale.ValueRestriction);
