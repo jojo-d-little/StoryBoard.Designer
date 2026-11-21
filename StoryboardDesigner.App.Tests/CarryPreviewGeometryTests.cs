@@ -34,14 +34,70 @@ public sealed class CarryPreviewGeometryTests
     }
 
     [Fact]
-    public void ItemGripUsesSameOriginAndActorDirectionComposesWithGripRotation()
+    public void ItemGripUsesSameOriginAndKeepsElevationSeparate()
     {
         var attachment = new Point(120, 60);
         var itemPivot = CarryPreviewGeometry.ResolveItemPivotForGrip(attachment, 0, 0, 40, 20, 90, 1);
         var resolvedGrip = CarryPreviewGeometry.ResolveAttachmentPoint(itemPivot, 0, 0, 40, 20, 90, 1);
         AssertPoint(attachment, resolvedGrip);
-        Assert.Equal(155, CarryPreviewGeometry.ResolveItemRotationDegrees(90, 75, 10));
         Assert.Equal(20, CarryPreviewGeometry.ResolveRelativeElevationPx(30, 10));
+    }
+
+    [Fact]
+    public void LargeVisualGuide_UsesAbsoluteBasePhysicalFootprintCoordinatesForSouthEastAndWest()
+    {
+        RunOnSta(() =>
+        {
+            var cases = new[]
+            {
+                (Orientation: "S", Heading: "S", FootprintWidth: 80d, FootprintHeight: 40d, Left: 360d, Top: 280d, X: 84d, Y: 9.62d),
+                (Orientation: "E", Heading: "N", FootprintWidth: 40d, FootprintHeight: 80d, Left: 380d, Top: 260d, X: 20d, Y: 30d),
+                (Orientation: "W", Heading: "S", FootprintWidth: 40d, FootprintHeight: 80d, Left: 380d, Top: 260d, X: 20d, Y: 30d)
+            };
+            foreach (var testCase in cases)
+            {
+                var point = new CarryAttachmentPoint { Name = "Handle", OffsetXPx = testCase.X, OffsetYPx = testCase.Y };
+                var variant = new ObjectImageVariant
+                {
+                    VariantName = "default",
+                    ImageScale = 1.25,
+                    ImageLocalAlignmentRotationDegrees = 17,
+                    ImageLocalAlignmentOffsetX = 13,
+                    ImageLocalAlignmentOffsetY = -7
+                };
+                var dialog = new LargeObjectVisualGuideDialog(
+                    variant, 2, 1, testCase.Orientation, testCase.Heading, 40, 800, 600, string.Empty, "objects",
+                    carryAttachmentPoints: [point]);
+                ShowDialogAndRun(dialog, window =>
+                {
+                    GetPrivateField<TabControl>(window, "GuideEditorTabs").SelectedIndex = 1;
+                    GetPrivateField<TabControl>(window, "GripKindTabs").SelectedIndex = 0;
+                    var grid = GetPrivateField<DataGrid>(window, "ActorAttachmentPointsGrid");
+                    var authoredPoint = (CarryAttachmentPoint)grid.Items[0];
+                    grid.SelectedItem = authoredPoint;
+                    var marker = GetMarkerCenter(GetPrivateField<Ellipse>(window, "CarryAttachmentMarker"));
+                    var footprint = GetPrivateField<Border>(window, "FootprintOverlay");
+                    Assert.Equal(testCase.FootprintWidth, footprint.Width);
+                    Assert.Equal(testCase.FootprintHeight, footprint.Height);
+                    Assert.Equal(testCase.Left, footprint.Margin.Left);
+                    Assert.Equal(testCase.Top, footprint.Margin.Top);
+                    var expected = new Point(testCase.Left + testCase.X, testCase.Top + testCase.Y);
+                    AssertPoint(expected, marker);
+
+                    var click = typeof(LargeObjectVisualGuideDialog).GetMethod("HandleCarryPreviewClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                    click.Invoke(window, [new Point(testCase.Left, testCase.Top), testCase.Left, testCase.Top, testCase.FootprintWidth, testCase.FootprintHeight]);
+                    Assert.Equal(0, authoredPoint.OffsetXPx);
+                    Assert.Equal(0, authoredPoint.OffsetYPx);
+                    AssertPoint(new Point(testCase.Left, testCase.Top), GetMarkerCenter(GetPrivateField<Ellipse>(window, "CarryAttachmentMarker")));
+
+                    var clicked = new Point(testCase.Left + 6.25, testCase.Top + 11.75);
+                    click.Invoke(window, [clicked, testCase.Left, testCase.Top, testCase.FootprintWidth, testCase.FootprintHeight]);
+                    Assert.Equal(6.25, authoredPoint.OffsetXPx, 10);
+                    Assert.Equal(11.75, authoredPoint.OffsetYPx, 10);
+                    AssertPoint(clicked, GetMarkerCenter(GetPrivateField<Ellipse>(window, "CarryAttachmentMarker")));
+                });
+            }
+        });
     }
 
     [Fact]
@@ -52,6 +108,55 @@ public sealed class CarryPreviewGeometryTests
             ShowAndValidateLargeGuide();
         });
     }
+
+    [Fact]
+    public void LargeVisualGuide_ReordersPreferencesAndAuthorsDefaultDirectionInTheDialog() => RunOnSta(() =>
+    {
+        var firstId = Guid.NewGuid();
+        var secondId = Guid.NewGuid();
+        var directionId = Guid.NewGuid();
+        var first = new CarryAttachmentPoint { Id = firstId, Name = "Left", OffsetXPx = 0, OffsetYPx = 0, DefaultAttachmentDirectionId = directionId };
+        var second = new CarryAttachmentPoint { Id = secondId, Name = "Right", OffsetXPx = 20, OffsetYPx = 20 };
+        var gripFirst = new CarryGripPoint { Name = "Top", OffsetXPx = 0, OffsetYPx = 0 };
+        var gripSecond = new CarryGripPoint { Name = "Side", OffsetXPx = 40, OffsetYPx = 20 };
+        var dialog = new LargeObjectVisualGuideDialog(
+            new ObjectImageVariant { VariantName = "default", ImageScale = 1 }, 1, 1, "N", "N", 40, 800, 600, string.Empty, "objects",
+            carryAttachmentPoints: [first, second],
+            carryAttachmentDirections: [new CarryAttachmentDirection { Id = directionId, Name = "Forward", RotationDegrees = 0 }],
+            carryGripPoints: [gripFirst, gripSecond]);
+
+        ShowDialogAndRun(dialog, window =>
+        {
+            GetPrivateField<TabControl>(window, "GuideEditorTabs").SelectedIndex = 1;
+            GetPrivateField<TabControl>(window, "GripKindTabs").SelectedIndex = 0;
+            var actorGrid = GetPrivateField<DataGrid>(window, "ActorAttachmentPointsGrid");
+            var gripGrid = GetPrivateField<DataGrid>(window, "ItemGripPointsGrid");
+            var defaultDirectionInput = GetPrivateField<ComboBox>(window, "ActorPointDefaultDirectionComboBox");
+            var firstRow = (CarryAttachmentPoint)actorGrid.Items[0];
+            var firstGripRow = (CarryGripPoint)gripGrid.Items[0];
+            actorGrid.SelectedItem = firstRow;
+            Invoke(window, "MoveActorPointDown_OnClick");
+            Assert.Same(firstRow, actorGrid.Items[1]);
+            Assert.Equal(firstId, ((CarryAttachmentPoint)actorGrid.Items[1]).Id);
+
+            actorGrid.SelectedItem = firstRow;
+            Assert.Contains(defaultDirectionInput.Items.Cast<CarryAttachmentDirection>(), direction => direction.Id == directionId);
+            defaultDirectionInput.SelectedValue = directionId;
+            Assert.Equal(directionId, firstRow.DefaultAttachmentDirectionId);
+            Invoke(window, "ClearActorPointDefaultDirection_OnClick");
+            Assert.Null(firstRow.DefaultAttachmentDirectionId);
+            defaultDirectionInput.SelectedValue = directionId;
+            Assert.Equal(directionId, firstRow.DefaultAttachmentDirectionId);
+
+            GetPrivateField<TabControl>(window, "GripKindTabs").SelectedIndex = 1;
+            gripGrid.SelectedItem = firstGripRow;
+            Invoke(window, "MoveItemGripDown_OnClick");
+            var points = window.CarryAttachmentPoints;
+            Assert.Equal(new[] { secondId, firstId }, points.Select(point => point.Id));
+            Assert.Equal(directionId, points[1].DefaultAttachmentDirectionId);
+            Assert.Equal(new[] { "Side", "Top" }, window.CarryGripPoints.Select(point => point.Name));
+        });
+    });
 
     private static void ShowAndValidateLargeGuide()
     {
@@ -112,7 +217,7 @@ public sealed class CarryPreviewGeometryTests
             footprintWidthCells: 2,
             footprintHeightCells: 1,
             footprintOrientation: "E",
-            headingDirection: "E",
+            headingDirection: "S",
             cellSize: 40,
             projectCanvasWidth: 800,
             projectCanvasHeight: 600,
@@ -134,17 +239,17 @@ public sealed class CarryPreviewGeometryTests
             kindTabs.SelectedIndex = 0;
             var rotatedActorPoint = (CarryAttachmentPoint)actorGrid.Items[0];
             actorGrid.SelectedItem = rotatedActorPoint;
-            click.Invoke(dialog, [new Point(420, 260), 380d, 260d, 40d, 80d]);
+            click.Invoke(dialog, [new Point(380, 260), 380d, 260d, 40d, 80d]);
             Assert.Equal(0, rotatedActorPoint.OffsetXPx, 10);
             Assert.Equal(0, rotatedActorPoint.OffsetYPx, 10);
-            AssertPoint(new Point(420, 260), GetMarkerCenter(actorMarker));
+            AssertPoint(new Point(380, 260), GetMarkerCenter(actorMarker));
 
             kindTabs.SelectedIndex = 1;
             itemGrid.SelectedItem = authoredGrip;
-            click.Invoke(dialog, [new Point(420, 260), 380d, 260d, 40d, 80d]);
+            click.Invoke(dialog, [new Point(380, 260), 380d, 260d, 40d, 80d]);
             Assert.Equal(0, authoredGrip.OffsetXPx, 10);
             Assert.Equal(0, authoredGrip.OffsetYPx, 10);
-            AssertPoint(new Point(420, 260), GetMarkerCenter(itemMarker));
+            AssertPoint(new Point(380, 260), GetMarkerCenter(itemMarker));
         });
     }
 
@@ -169,6 +274,9 @@ public sealed class CarryPreviewGeometryTests
 
     private static T GetPrivateField<T>(object instance, string name) where T : class =>
         (T)instance.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance)!;
+
+    private static void Invoke(object instance, string name) =>
+        instance.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(instance, [instance, new RoutedEventArgs()]);
 
     private static void AssertPoint(Point expected, Point actual)
     {

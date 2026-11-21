@@ -228,7 +228,6 @@ public partial class RoomActionEditorDialog : Window
         CarryAttachmentPointComboBox.ItemsSource = carryChoices.Points;
         CarryAttachmentDirectionComboBox.ItemsSource = carryChoices.Directions;
         _carryDirectionChoices = carryChoices.Directions;
-        CarryAttachmentPointComboBox.SelectionChanged += (_, _) => FilterCarryDirectionsForSelectedPoint();
         _verbEntrySuggestions = (verbSuggestions ?? _availableActions.SelectMany(static action => action.Verbs))
             .Where(static verb => !string.IsNullOrWhiteSpace(verb))
             .Select(static verb => verb.Trim())
@@ -2219,8 +2218,8 @@ public partial class RoomActionEditorDialog : Window
         var payload = ActionPayloadAccessors.GetCarryObjectPayload(_workingCopy);
         CarryActorTextBox.Text = payload.Actor ?? string.Empty;
         CarryItemTextBox.Text = payload.Item ?? string.Empty;
-        SetCarryMarkerSelection(CarryAttachmentPointComboBox, payload.CarryAttachment.AttachmentPointId);
-        SetCarryMarkerSelection(CarryAttachmentDirectionComboBox, payload.CarryAttachment.AttachmentDirectionId);
+        SetCarryMarkerSelection(CarryAttachmentPointComboBox, payload.CarryAttachment?.AttachmentPointId);
+        SetCarryMarkerSelection(CarryAttachmentDirectionComboBox, payload.CarryAttachment?.AttachmentDirectionId);
     }
 
     private bool TryApplyCarryObjectInputs()
@@ -2243,38 +2242,19 @@ public partial class RoomActionEditorDialog : Window
             return false;
         }
 
-        var pointText = GetCarryMarkerSelectionText(CarryAttachmentPointComboBox);
-        var directionText = GetCarryMarkerSelectionText(CarryAttachmentDirectionComboBox);
-        if (!Guid.TryParse(pointText, out var pointId) || pointId == Guid.Empty
-            || !Guid.TryParse(directionText, out var directionId) || directionId == Guid.Empty)
+        var pointChoice = CarryAttachmentPointComboBox.SelectedItem as CarryMarkerChoice;
+        var directionChoice = CarryAttachmentDirectionComboBox.SelectedItem as CarryMarkerChoice;
+        if (pointChoice is not null && directionChoice is not null && pointChoice.OwnerObjectId != directionChoice.OwnerObjectId)
         {
-            System.Windows.MessageBox.Show(this, "Choose a required authored attachment point and direction. Pasted values must be valid marker IDs.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
-            CarryAttachmentPointComboBox.Focus();
-            return false;
-        }
-
-        var pointChoice = CarryAttachmentPointComboBox.Items.Cast<CarryMarkerChoice>().FirstOrDefault(choice => choice.Id == pointId);
-        var directionChoice = _carryDirectionChoices.FirstOrDefault(choice => choice.Id == directionId);
-        if (pointChoice is null)
-        {
-            System.Windows.MessageBox.Show(this, "The selected attachment point is not authored on a project carrier.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
-            CarryAttachmentPointComboBox.Focus();
-            return false;
-        }
-        if (directionChoice is null)
-        {
-            System.Windows.MessageBox.Show(this, "The selected attachment direction is not authored on a project carrier.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
-            CarryAttachmentDirectionComboBox.Focus();
-            return false;
-        }
-        if (pointChoice.OwnerObjectId != directionChoice.OwnerObjectId)
-        {
-            System.Windows.MessageBox.Show(this, "The selected direction must be authored on the same carrier as the selected point.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show(this, "When both overrides are set, the direction must be authored on the selected point's carrier.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
             CarryAttachmentDirectionComboBox.Focus();
             return false;
         }
 
-        _workingCopy.Payload = new CarryObjectPayload(actor, item, new CarryAttachmentSelection(pointId, directionId));
+        var selection = pointChoice is null && directionChoice is null
+            ? null
+            : new CarryAttachmentSelection(pointChoice?.Id, directionChoice?.Id);
+        _workingCopy.Payload = new CarryObjectPayload(actor, item, selection);
         return true;
     }
 
@@ -2297,11 +2277,6 @@ public partial class RoomActionEditorDialog : Window
 
         comboBox.SelectedItem = match;
     }
-
-    private static string? GetCarryMarkerSelectionText(System.Windows.Controls.ComboBox comboBox) =>
-        comboBox.SelectedValue is Guid selectedId
-            ? selectedId.ToString("D")
-            : NormalizeOptional(comboBox.Text);
 
     private (IReadOnlyList<CarryMarkerChoice> Points, IReadOnlyList<CarryMarkerChoice> Directions) BuildCarryMarkerChoices()
     {
@@ -2334,27 +2309,6 @@ public partial class RoomActionEditorDialog : Window
             .OrderBy(static choice => choice.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
         return (points, directions);
-    }
-
-    private void FilterCarryDirectionsForSelectedPoint()
-    {
-        if (CarryAttachmentPointComboBox.SelectedItem is not CarryMarkerChoice point)
-        {
-            CarryAttachmentDirectionComboBox.ItemsSource = _carryDirectionChoices;
-            return;
-        }
-
-        var currentDirectionId = CarryAttachmentDirectionComboBox.SelectedValue is Guid selectedId ? selectedId : (Guid?)null;
-        var filtered = _carryDirectionChoices.Where(direction => direction.OwnerObjectId == point.OwnerObjectId).ToList();
-        CarryAttachmentDirectionComboBox.ItemsSource = filtered;
-        if (currentDirectionId.HasValue)
-        {
-            CarryAttachmentDirectionComboBox.SelectedItem = filtered.FirstOrDefault(direction => direction.Id == currentDirectionId.Value);
-            if (CarryAttachmentDirectionComboBox.SelectedItem is null)
-            {
-                CarryAttachmentDirectionComboBox.Text = string.Empty;
-            }
-        }
     }
 
     private bool TryApplyDropCarriedObjectInputs()

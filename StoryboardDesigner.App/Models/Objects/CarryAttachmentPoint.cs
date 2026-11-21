@@ -7,4 +7,5 @@ public sealed class CarryAttachmentPoint
     public double OffsetXPx { get; set; }
     public double OffsetYPx { get; set; }
     public double ElevationPx { get; set; }
+    public Guid? DefaultAttachmentDirectionId { get; set; }
 }

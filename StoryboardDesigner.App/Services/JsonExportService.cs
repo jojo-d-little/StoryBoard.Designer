@@ -3240,7 +3240,9 @@ public sealed class JsonExportService : IJsonExportService
             model.Payload = new CarryObjectPayload(
                 carryPayload.Actor,
                 carryPayload.Item,
-                new CarryAttachmentSelection(carryPayload.CarryAttachment.AttachmentPointId, carryPayload.CarryAttachment.AttachmentDirectionId));
+                carryPayload.CarryAttachment is null
+                    ? null
+                    : new CarryAttachmentSelection(carryPayload.CarryAttachment.AttachmentPointId, carryPayload.CarryAttachment.AttachmentDirectionId));
         }
         if (actionType == CommandActionType.DropCarriedObject
             && action.Payload is ProjectDropCarriedObjectActionPayloadDto dropPayload)
@@ -5063,7 +5065,8 @@ public sealed class JsonExportService : IJsonExportService
                     Name = point.Name ?? string.Empty,
                     OffsetXPx = point.OffsetXPx,
                     OffsetYPx = point.OffsetYPx,
-                    ElevationPx = point.ElevationPx
+                    ElevationPx = point.ElevationPx,
+                    DefaultAttachmentDirectionId = point.DefaultAttachmentDirectionId
                 }).ToList(),
             CarryAttachmentDirections = (obj.Appearance?.CarryAttachmentDirections ?? new List<ProjectCarryAttachmentDirectionDto>())
                 .Select(direction => new CarryAttachmentDirection
@@ -5847,7 +5850,8 @@ public sealed class JsonExportService : IJsonExportService
             Name = point.Name,
             OffsetXPx = point.OffsetXPx,
             OffsetYPx = point.OffsetYPx,
-            ElevationPx = point.ElevationPx
+            ElevationPx = point.ElevationPx,
+            DefaultAttachmentDirectionId = point.DefaultAttachmentDirectionId
         }).ToList());
 
     private static List<ProjectCarryAttachmentDirectionDto>? ToProjectCarryAttachmentDirections(
@@ -5879,7 +5883,8 @@ public sealed class JsonExportService : IJsonExportService
             Name = point.Name,
             OffsetXPx = point.OffsetXPx,
             OffsetYPx = point.OffsetYPx,
-            ElevationPx = point.ElevationPx
+            ElevationPx = point.ElevationPx,
+            DefaultAttachmentDirectionId = point.DefaultAttachmentDirectionId
         }).ToList());
 
     private static List<RuntimeCarryAttachmentDirectionDto>? ToRuntimeCarryAttachmentDirections(
@@ -8540,7 +8545,7 @@ public sealed class JsonExportService : IJsonExportService
         {
             Actor = payload.Actor,
             Item = payload.Item,
-            CarryAttachment = new ProjectCarryAttachmentSelectionDto
+            CarryAttachment = payload.CarryAttachment is null ? null : new ProjectCarryAttachmentSelectionDto
             {
                 AttachmentPointId = payload.CarryAttachment.AttachmentPointId,
                 AttachmentDirectionId = payload.CarryAttachment.AttachmentDirectionId
@@ -9040,7 +9045,7 @@ public sealed class JsonExportService : IJsonExportService
         {
             Actor = payload.Actor,
             Item = payload.Item,
-            CarryAttachment = new RuntimeCarryAttachmentSelectionDto
+            CarryAttachment = payload.CarryAttachment is null ? null : new RuntimeCarryAttachmentSelectionDto
             {
                 AttachmentPointId = payload.CarryAttachment.AttachmentPointId,
                 AttachmentDirectionId = payload.CarryAttachment.AttachmentDirectionId

@@ -195,7 +195,8 @@ public partial class ObjectImageVariantsDialog : Window
             Name = item.Name,
             OffsetXPx = item.OffsetXPx,
             OffsetYPx = item.OffsetYPx,
-            ElevationPx = item.ElevationPx
+            ElevationPx = item.ElevationPx,
+            DefaultAttachmentDirectionId = item.DefaultAttachmentDirectionId
         }).ToList();
 
     private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>

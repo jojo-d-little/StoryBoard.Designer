@@ -283,8 +283,8 @@ public static class ActionPayloadAccessors
     public static CarryObjectPayload GetCarryObjectPayload(CommandAction action)
     {
         return action.Payload is CarryObjectPayload payload
-            ? new CarryObjectPayload(payload.Actor, payload.Item, payload.CarryAttachment with { })
-            : new CarryObjectPayload(null, null, new CarryAttachmentSelection(Guid.Empty, Guid.Empty));
+            ? new CarryObjectPayload(payload.Actor, payload.Item, payload.CarryAttachment is null ? null : payload.CarryAttachment with { })
+            : new CarryObjectPayload(null, null, null);
     }
 
     public static NavigatePayload GetNavigatePayload(CommandAction action)

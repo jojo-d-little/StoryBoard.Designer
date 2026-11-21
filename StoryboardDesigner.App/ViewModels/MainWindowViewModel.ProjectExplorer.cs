@@ -10575,8 +10575,8 @@ public sealed partial class MainWindowViewModel
     }
 
     private static bool AreCarryAttachmentPointsEquivalent(IReadOnlyList<CarryAttachmentPoint>? left, IReadOnlyList<CarryAttachmentPoint>? right) =>
-        (left ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx))
-            .SequenceEqual((right ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx)));
+        (left ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx, item.DefaultAttachmentDirectionId))
+            .SequenceEqual((right ?? Array.Empty<CarryAttachmentPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx, item.DefaultAttachmentDirectionId)));
 
     private static bool AreCarryAttachmentDirectionsEquivalent(IReadOnlyList<CarryAttachmentDirection>? left, IReadOnlyList<CarryAttachmentDirection>? right) =>
         (left ?? Array.Empty<CarryAttachmentDirection>()).Select(item => (item.Id, item.Name, item.RotationDegrees))
@@ -10587,7 +10587,7 @@ public sealed partial class MainWindowViewModel
             .SequenceEqual((right ?? Array.Empty<CarryGripPoint>()).Select(item => (item.Id, item.Name, item.OffsetXPx, item.OffsetYPx, item.ElevationPx, item.RotationDegrees)));
 
     private static List<CarryAttachmentPoint> CloneCarryAttachmentPoints(IEnumerable<CarryAttachmentPoint>? source) =>
-        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint { Id = item.Id, Name = item.Name, OffsetXPx = item.OffsetXPx, OffsetYPx = item.OffsetYPx, ElevationPx = item.ElevationPx }).ToList();
+        (source ?? Array.Empty<CarryAttachmentPoint>()).Select(item => new CarryAttachmentPoint { Id = item.Id, Name = item.Name, OffsetXPx = item.OffsetXPx, OffsetYPx = item.OffsetYPx, ElevationPx = item.ElevationPx, DefaultAttachmentDirectionId = item.DefaultAttachmentDirectionId }).ToList();
     private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
         (source ?? Array.Empty<CarryAttachmentDirection>()).Select(item => new CarryAttachmentDirection { Id = item.Id, Name = item.Name, RotationDegrees = item.RotationDegrees }).ToList();
     private static List<CarryGripPoint> CloneCarryGripPoints(IEnumerable<CarryGripPoint>? source) =>

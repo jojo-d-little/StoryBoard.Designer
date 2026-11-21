@@ -40,6 +40,7 @@ public partial class LargeObjectVisualGuideDialog : Window
     private int _gridColumns;
     private int _gridRows;
     private bool _isRefreshingEditors;
+    private bool _isRefreshingCarryPointDirection;
     private bool _isDialogInitialized;
     private const int PositioningTabIndex = 0;
     private const int GripAttachmentsTabIndex = 1;
@@ -90,6 +91,7 @@ public partial class LargeObjectVisualGuideDialog : Window
         }
         StructuralPartRenderOrderListBox.ItemsSource = _structuralPartRenderOrder;
         ActorAttachmentPointsGrid.ItemsSource = _carryAttachmentPoints;
+        ActorPointDefaultDirectionComboBox.ItemsSource = _carryAttachmentDirections;
         AttachmentDirectionsGrid.ItemsSource = _carryAttachmentDirections;
         ItemGripPointsGrid.ItemsSource = _carryGripPoints;
         MoveStructuralPartForwardButton.IsEnabled = !_structuralPartRenderOrderIsReadOnly;
@@ -110,6 +112,7 @@ public partial class LargeObjectVisualGuideDialog : Window
         Closing += (_, _) => CommitCarryGridEdits();
         RefreshEditors();
         RefreshPreview();
+        RefreshCarryOrderButtons();
         WriteCarryDiagnostic($"DIALOG opened; outerTab={GuideEditorTabs.SelectedIndex}; innerTab={GripKindTabs.SelectedIndex}; footprint={_footprintWidthCells}x{_footprintHeightCells} cells; cellSize={_cellSize}px; log={CarryDiagnosticsPath}");
     }
 
@@ -146,7 +149,8 @@ public partial class LargeObjectVisualGuideDialog : Window
             Name = item.Name,
             OffsetXPx = item.OffsetXPx,
             OffsetYPx = item.OffsetYPx,
-            ElevationPx = item.ElevationPx
+            ElevationPx = item.ElevationPx,
+            DefaultAttachmentDirectionId = item.DefaultAttachmentDirectionId
         }).ToList();
 
     private static List<CarryAttachmentDirection> CloneCarryAttachmentDirections(IEnumerable<CarryAttachmentDirection>? source) =>
@@ -575,9 +579,12 @@ public partial class LargeObjectVisualGuideDialog : Window
 
     private string PlaceSelectedCarryPoint(System.Windows.Point screenPoint, double footprintLeft, double footprintTop, double displayedWidth, double displayedHeight)
     {
-        var logicalWidth = _footprintWidthCells * (double)_cellSize;
-        var logicalHeight = _footprintHeightCells * (double)_cellSize;
-        var rotation = DirectionToDegrees(_headingDirection);
+        GetOrientedDimensions(out var physicalWidthCells, out var physicalHeightCells);
+        var logicalWidth = physicalWidthCells * (double)_cellSize;
+        var logicalHeight = physicalHeightCells * (double)_cellSize;
+        // The guide shows the base physical footprint without a room turn. Footprint
+        // orientation is already reflected in these dimensions; heading is not a transform.
+        const double rotation = 0;
         var center = new System.Windows.Point(footprintLeft + displayedWidth / 2d, footprintTop + displayedHeight / 2d);
         var local = CarryPreviewGeometry.ResolveUnrotatedFootprintPoint(
             center,
@@ -621,6 +628,20 @@ public partial class LargeObjectVisualGuideDialog : Window
 
     private void UpdateCarryMarkers(double footprintLeft, double footprintTop, double displayedWidth, double displayedHeight)
     {
+        if (GripKindTabs.SelectedIndex == 0)
+        {
+            var preferredPoint = _carryAttachmentPoints.FirstOrDefault();
+            var defaultDirection = preferredPoint?.DefaultAttachmentDirectionId is Guid defaultId
+                ? _carryAttachmentDirections.FirstOrDefault(direction => direction.Id == defaultId)
+                : _carryAttachmentDirections.Count == 1 ? _carryAttachmentDirections[0] : null;
+            var directionLabel = defaultDirection?.Name ?? (_carryAttachmentDirections.Count == 0 ? "no authored direction" : "direction unresolved (multiple choices)");
+            CarryAutomaticPreviewTextBlock.Text = $"Definition preview: first-preference point {preferredPoint?.Name ?? "(none)"}; direction {directionLabel}. Occupancy is not simulated.";
+        }
+        else
+        {
+            CarryAutomaticPreviewTextBlock.Text = $"Definition preview: first-preference item grip {_carryGripPoints.FirstOrDefault()?.Name ?? "(none)"}. Occupancy is not simulated.";
+        }
+
         if (!_isDialogInitialized || GuideEditorTabs.SelectedIndex != GripAttachmentsTabIndex)
         {
             CarryAttachmentMarker.Visibility = Visibility.Collapsed;
@@ -628,10 +649,11 @@ public partial class LargeObjectVisualGuideDialog : Window
             return;
         }
 
-        var logicalWidth = _footprintWidthCells * (double)_cellSize;
-        var logicalHeight = _footprintHeightCells * (double)_cellSize;
+        GetOrientedDimensions(out var physicalWidthCells, out var physicalHeightCells);
+        var logicalWidth = physicalWidthCells * (double)_cellSize;
+        var logicalHeight = physicalHeightCells * (double)_cellSize;
         var center = new System.Windows.Point(footprintLeft + displayedWidth / 2d, footprintTop + displayedHeight / 2d);
-        var rotation = DirectionToDegrees(_headingDirection);
+        const double rotation = 0;
         if (GripKindTabs.SelectedIndex == 0 && ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint attachment)
         {
             var marker = CarryPreviewGeometry.ResolveAttachmentPoint(center, attachment.OffsetXPx, attachment.OffsetYPx, logicalWidth, logicalHeight, rotation, 1);
@@ -657,11 +679,41 @@ public partial class LargeObjectVisualGuideDialog : Window
     private void CarryPointSelection_OnChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_isDialogInitialized) return;
+        RefreshActorPointDefaultDirectionChoice();
+        RefreshCarryOrderButtons();
+        RefreshCarryMarkerFromCurrentFootprint();
+    }
+
+    private void RefreshActorPointDefaultDirectionChoice()
+    {
+        _isRefreshingCarryPointDirection = true;
+        ActorPointDefaultDirectionComboBox.SelectedValue = (ActorAttachmentPointsGrid.SelectedItem as CarryAttachmentPoint)?.DefaultAttachmentDirectionId;
+        _isRefreshingCarryPointDirection = false;
+    }
+
+    private void ActorPointDefaultDirection_OnChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isRefreshingCarryPointDirection || ActorAttachmentPointsGrid.SelectedItem is not CarryAttachmentPoint point)
+        {
+            return;
+        }
+
+        point.DefaultAttachmentDirectionId = ActorPointDefaultDirectionComboBox.SelectedItem is CarryAttachmentDirection direction
+            ? direction.Id
+            : null;
+        ActorAttachmentPointsGrid.Items.Refresh();
+        CarryPlacementStatusTextBlock.Text = point.DefaultAttachmentDirectionId.HasValue
+            ? $"{point.Name} defaults to {ActorPointDefaultDirectionComboBox.Text}."
+            : $"{point.Name} has no default direction.";
         RefreshCarryMarkerFromCurrentFootprint();
     }
 
     private void CarryPointCellEditEnding(object sender, DataGridCellEditEndingEventArgs e) =>
-        Dispatcher.BeginInvoke(new Action(RefreshCarryMarkerFromCurrentFootprint));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            RefreshCarryOrderButtons();
+            RefreshCarryMarkerFromCurrentFootprint();
+        }));
 
     private void CommitCarryGridEdits()
     {
@@ -671,6 +723,7 @@ public partial class LargeObjectVisualGuideDialog : Window
         AttachmentDirectionsGrid.CommitEdit(DataGridEditingUnit.Row, true);
         ItemGripPointsGrid.CommitEdit(DataGridEditingUnit.Cell, true);
         ItemGripPointsGrid.CommitEdit(DataGridEditingUnit.Row, true);
+        RefreshCarryOrderButtons();
     }
 
     private void GripKindTabs_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -736,6 +789,8 @@ public partial class LargeObjectVisualGuideDialog : Window
         };
         _carryAttachmentDirections.Add(direction);
         AttachmentDirectionsGrid.Items.Refresh();
+        ActorAttachmentPointsGrid.Items.Refresh();
+        ActorPointDefaultDirectionComboBox.Items.Refresh();
         AttachmentDirectionsGrid.SelectedItem = direction;
         AttachmentDirectionsGrid.ScrollIntoView(direction);
     }
@@ -745,7 +800,14 @@ public partial class LargeObjectVisualGuideDialog : Window
         if (AttachmentDirectionsGrid.SelectedItem is CarryAttachmentDirection direction)
         {
             _carryAttachmentDirections.Remove(direction);
+            foreach (var point in _carryAttachmentPoints.Where(point => point.DefaultAttachmentDirectionId == direction.Id))
+            {
+                point.DefaultAttachmentDirectionId = null;
+            }
             AttachmentDirectionsGrid.Items.Refresh();
+            ActorAttachmentPointsGrid.Items.Refresh();
+            ActorPointDefaultDirectionComboBox.Items.Refresh();
+            RefreshActorPointDefaultDirectionChoice();
             AttachmentDirectionsGrid.SelectedItem = _carryAttachmentDirections.FirstOrDefault();
         }
     }
@@ -773,6 +835,60 @@ public partial class LargeObjectVisualGuideDialog : Window
             ItemGripPointsGrid.Items.Refresh();
             ItemGripPointsGrid.SelectedItem = _carryGripPoints.FirstOrDefault();
         }
+    }
+
+    private void MoveActorPointUp_OnClick(object sender, RoutedEventArgs e) => MoveCarryEntry(_carryAttachmentPoints, ActorAttachmentPointsGrid, -1);
+
+    private void MoveActorPointDown_OnClick(object sender, RoutedEventArgs e) => MoveCarryEntry(_carryAttachmentPoints, ActorAttachmentPointsGrid, 1);
+
+    private void MoveItemGripUp_OnClick(object sender, RoutedEventArgs e) => MoveCarryEntry(_carryGripPoints, ItemGripPointsGrid, -1);
+
+    private void MoveItemGripDown_OnClick(object sender, RoutedEventArgs e) => MoveCarryEntry(_carryGripPoints, ItemGripPointsGrid, 1);
+
+    private void ClearActorPointDefaultDirection_OnClick(object sender, RoutedEventArgs e)
+    {
+        CommitCarryGridEdits();
+        if (ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint point)
+        {
+            point.DefaultAttachmentDirectionId = null;
+            RefreshActorPointDefaultDirectionChoice();
+            ActorAttachmentPointsGrid.Items.Refresh();
+            ActorAttachmentPointsGrid.SelectedItem = point;
+            CarryPlacementStatusTextBlock.Text = $"Cleared the optional default direction for {point.Name}.";
+        }
+    }
+
+    private void MoveCarryEntry<T>(List<T> entries, DataGrid grid, int delta) where T : class
+    {
+        if (grid.SelectedItem is not T selected)
+        {
+            return;
+        }
+
+        var index = entries.IndexOf(selected);
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= entries.Count)
+        {
+            return;
+        }
+
+        entries.RemoveAt(index);
+        entries.Insert(target, selected);
+        grid.Items.Refresh();
+        grid.SelectedItem = selected;
+        grid.ScrollIntoView(selected);
+        RefreshCarryOrderButtons();
+        RefreshCarryMarkerFromCurrentFootprint();
+    }
+
+    private void RefreshCarryOrderButtons()
+    {
+        var actorIndex = ActorAttachmentPointsGrid.SelectedItem is CarryAttachmentPoint actorPoint ? _carryAttachmentPoints.IndexOf(actorPoint) : -1;
+        MoveActorPointUpButton.IsEnabled = actorIndex > 0;
+        MoveActorPointDownButton.IsEnabled = actorIndex >= 0 && actorIndex < _carryAttachmentPoints.Count - 1;
+        var gripIndex = ItemGripPointsGrid.SelectedItem is CarryGripPoint gripPoint ? _carryGripPoints.IndexOf(gripPoint) : -1;
+        MoveItemGripUpButton.IsEnabled = gripIndex > 0;
+        MoveItemGripDownButton.IsEnabled = gripIndex >= 0 && gripIndex < _carryGripPoints.Count - 1;
     }
 
     private static string GenerateUniqueName(string prefix, IEnumerable<string> existingNames)

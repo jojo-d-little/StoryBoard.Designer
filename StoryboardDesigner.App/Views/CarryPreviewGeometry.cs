@@ -47,12 +47,6 @@ internal static class CarryPreviewGeometry
             attachmentPoint.Y - rotatedGrip.Y * previewZoom);
     }
 
-    public static double ResolveItemRotationDegrees(
-        double actorRotationDegrees,
-        double attachmentDirectionDegrees,
-        double gripRotationDegrees) =>
-        actorRotationDegrees + attachmentDirectionDegrees - gripRotationDegrees;
-
     public static double ResolveRelativeElevationPx(double attachmentElevationPx, double gripElevationPx) =>
         attachmentElevationPx - gripElevationPx;
 

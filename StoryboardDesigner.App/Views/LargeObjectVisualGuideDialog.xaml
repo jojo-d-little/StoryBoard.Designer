@@ -200,7 +200,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="4">
                             <TextBlock Margin="0,0,0,8" Foreground="#4B5563" FontSize="11" TextWrapping="Wrap"
-                                       Text="Add and name attachment points or item grips, select one, then click its location in the preview. X/Y are pixels from the unrotated footprint top-left; points may sit outside the footprint. Elevation is separate from room-plane Y." />
+                                       Text="Add and name attachment points or item grips, select one, then click its location in the preview. X/Y are signed pixels from the unrotated footprint top-left; points may sit outside the footprint. Direction angles are clockwise offsets from the owning object's facing: 0° follows that facing. Elevation is separate from room-plane Y." />
                             <TabControl x:Name="GripKindTabs" SelectionChanged="GripKindTabs_OnSelectionChanged">
                                 <TabItem Header="Actor Attachments">
                                     <StackPanel Margin="4">
@@ -212,15 +212,22 @@
                                                 <DataGridTextColumn Header="Elevation" Binding="{Binding ElevationPx, UpdateSourceTrigger=PropertyChanged}" Width="65" />
                                             </DataGrid.Columns>
                                         </DataGrid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <TextBlock VerticalAlignment="Center" Text="Selected point default direction" />
+                                            <ComboBox x:Name="ActorPointDefaultDirectionComboBox" Width="150" Margin="6,0,0,0" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="ActorPointDefaultDirection_OnChanged" ToolTip="Optional; blank uses the actor's sole direction or leaves automatic resolution unresolved." />
+                                        </StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,5,0,8">
                                             <Button Width="72" Content="Add point" Click="AddCarryAttachmentPoint_OnClick" />
                                             <Button Width="104" Margin="6,0,0,0" Content="Remove selected" Click="RemoveCarryAttachmentPoint_OnClick" />
+                                            <Button x:Name="MoveActorPointUpButton" Width="72" Margin="6,0,0,0" Content="Move up" Click="MoveActorPointUp_OnClick" />
+                                            <Button x:Name="MoveActorPointDownButton" Width="78" Margin="4,0,0,0" Content="Move down" Click="MoveActorPointDown_OnClick" />
+                                            <Button Width="112" Margin="4,0,0,0" Content="Clear default direction" Click="ClearActorPointDefaultDirection_OnClick" />
                                         </StackPanel>
                                         <TextBlock Margin="0,4,0,4" FontWeight="SemiBold" Text="Attachment directions" />
                                         <DataGrid x:Name="AttachmentDirectionsGrid" Height="115" AutoGenerateColumns="False" CanUserAddRows="False">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-                                                <DataGridTextColumn Header="Rotation°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="82" />
+                                                <DataGridTextColumn Header="Facing offset°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="92" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                         <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
@@ -237,16 +244,19 @@
                                                 <DataGridTextColumn Header="X" Binding="{Binding OffsetXPx, UpdateSourceTrigger=PropertyChanged}" Width="42" />
                                                 <DataGridTextColumn Header="Y" Binding="{Binding OffsetYPx, UpdateSourceTrigger=PropertyChanged}" Width="42" />
                                                 <DataGridTextColumn Header="Elevation" Binding="{Binding ElevationPx, UpdateSourceTrigger=PropertyChanged}" Width="58" />
-                                                <DataGridTextColumn Header="Rotation°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="62" />
+                                                <DataGridTextColumn Header="Facing offset°" Binding="{Binding RotationDegrees, UpdateSourceTrigger=PropertyChanged}" Width="92" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                         <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                                             <Button Width="72" Content="Add grip" Click="AddCarryGripPoint_OnClick" />
                                             <Button Width="104" Margin="6,0,0,0" Content="Remove selected" Click="RemoveCarryGripPoint_OnClick" />
+                                            <Button x:Name="MoveItemGripUpButton" Width="72" Margin="6,0,0,0" Content="Move up" Click="MoveItemGripUp_OnClick" />
+                                            <Button x:Name="MoveItemGripDownButton" Width="78" Margin="4,0,0,0" Content="Move down" Click="MoveItemGripDown_OnClick" />
                                         </StackPanel>
                                     </StackPanel>
                                 </TabItem>
                             </TabControl>
+                            <TextBlock x:Name="CarryAutomaticPreviewTextBlock" Margin="0,8,0,0" Foreground="#4B5563" FontSize="10" TextWrapping="Wrap" />
                             <TextBlock x:Name="CarryPlacementStatusTextBlock" Margin="0,8,0,0" Foreground="#1D4ED8" FontSize="11" TextWrapping="Wrap" />
                             <TextBlock x:Name="CarryInputDiagnosticsTextBlock" Margin="0,6,0,0" Foreground="#6B7280" FontSize="9" TextWrapping="Wrap" Text="Click diagnostics will appear here. Log: %TEMP%\StoryboardDesigner.CarryPlacementDiagnostics.log" />
                         </StackPanel>

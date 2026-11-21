@@ -630,15 +630,15 @@
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
-                               Text="Choose the authored attachment point and direction. Actor and item overrides may be left blank for command resolution." />
+                               Text="Attachment point and direction are independent optional overrides. Leave either or both blank to use the actor's authored point order and default or sole direction; the action can stay generic." />
                     <TextBlock Grid.Row="1" Text="Actor Override" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <TextBox x:Name="CarryActorTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: CurrentPlayer or actor UUID." />
                     <TextBlock Grid.Row="2" Text="Item Override" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <TextBox x:Name="CarryItemTextBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: ThisObject, CurrentPlayer or placed object UUID." />
-                    <TextBlock Grid.Row="3" Text="Attachment Point" VerticalAlignment="Center" Margin="0,0,8,10" />
-                    <ComboBox x:Name="CarryAttachmentPointComboBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Choose an authored point on the carrier." />
-                    <TextBlock Grid.Row="4" Text="Attachment Direction" VerticalAlignment="Center" Margin="0,0,8,10" />
-                    <ComboBox x:Name="CarryAttachmentDirectionComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Choose an authored direction on the same carrier." />
+                    <TextBlock Grid.Row="3" Text="Attachment point override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="CarryAttachmentPointComboBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" IsEditable="False" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Optional override. Leave blank to use the actor's preferred available point." />
+                    <TextBlock Grid.Row="4" Text="Direction override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="CarryAttachmentDirectionComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="False" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Optional override. Leave blank to use the selected point's default or sole actor direction." />
                 </Grid>
 
                 <Grid x:Name="DropCarriedObjectEditorPanel" Visibility="Collapsed">

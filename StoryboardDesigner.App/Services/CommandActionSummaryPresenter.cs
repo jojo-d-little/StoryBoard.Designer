@@ -243,7 +243,10 @@ public static class CommandActionSummaryPresenter
         var payload = ActionPayloadAccessors.GetCarryObjectPayload(action);
         var actor = string.IsNullOrWhiteSpace(payload.Actor) ? "command actor" : payload.Actor;
         var item = string.IsNullOrWhiteSpace(payload.Item) ? "command item" : payload.Item;
-        return $"Carry {item} by {actor} -> point {payload.CarryAttachment.AttachmentPointId:D}, direction {payload.CarryAttachment.AttachmentDirectionId:D}";
+        var attachment = payload.CarryAttachment is null
+            ? "automatic point and direction"
+            : $"point {payload.CarryAttachment.AttachmentPointId?.ToString("D") ?? "automatic"}, direction {payload.CarryAttachment.AttachmentDirectionId?.ToString("D") ?? "automatic"}";
+        return $"Carry {item} by {actor} -> {attachment}";
     }
 
     private static string BuildMoveRoomObjectOnGridSummary(CommandAction action)

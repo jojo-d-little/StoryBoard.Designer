@@ -4,7 +4,7 @@ using StoryboardDesigner.App.Validation.Execution;
 
 namespace StoryboardDesigner.App.Validation.Rules.Actions;
 
-/// <summary>Validates the required authored attachment point and direction for CarryObject.</summary>
+/// <summary>Validates optional CarryObject attachment overrides when they are authored.</summary>
 public sealed class CarryObjectPayloadRule : IValidationRule
 {
     public ValidationRuleMetadata Metadata { get; } = new("ACT-CARRY-001", "Carry Object Attachment", ValidationSeverity.Error, "Actions");
@@ -21,15 +21,15 @@ public sealed class CarryObjectPayloadRule : IValidationRule
 
         var errors = new List<string>();
         var payload = context.Action.Payload as CarryObjectPayload;
-        var pointId = payload?.CarryAttachment.AttachmentPointId ?? Guid.Empty;
-        var directionId = payload?.CarryAttachment.AttachmentDirectionId ?? Guid.Empty;
+        var pointId = payload?.CarryAttachment?.AttachmentPointId;
+        var directionId = payload?.CarryAttachment?.AttachmentDirectionId;
         if (pointId == Guid.Empty)
         {
-            errors.Add("Choose an authored attachment point for CarryObject.");
+            errors.Add("CarryObject attachment point override cannot be an empty UUID; leave it blank for automatic selection.");
         }
         if (directionId == Guid.Empty)
         {
-            errors.Add("Choose an authored attachment direction for CarryObject.");
+            errors.Add("CarryObject direction override cannot be an empty UUID; leave it blank for automatic selection.");
         }
 
         var actor = payload?.Actor?.Trim();
@@ -69,7 +69,7 @@ public sealed class CarryObjectPayloadRule : IValidationRule
 
         GameObject? pointOwner = null;
         GameObject? directionOwner = null;
-        if (pointId != Guid.Empty)
+        if (pointId.HasValue && pointId.Value != Guid.Empty)
         {
             pointOwner = context.ObjectById.Values.FirstOrDefault(gameObject =>
                 gameObject.CarryAttachmentPoints.Any(point => point.Id == pointId));
@@ -78,13 +78,13 @@ public sealed class CarryObjectPayloadRule : IValidationRule
                 errors.Add($"CarryObject attachment point '{pointId:D}' does not exist on a project object.");
             }
         }
-        if (directionId != Guid.Empty)
+        if (directionId.HasValue && directionId.Value != Guid.Empty)
         {
             directionOwner = context.ObjectById.Values.FirstOrDefault(gameObject =>
-                gameObject.CarryAttachmentDirections.Any(direction => direction.Id == directionId));
+                gameObject.CarryAttachmentDirections.Any(direction => direction.Id == directionId.Value));
             if (directionOwner is null)
             {
-                errors.Add($"CarryObject attachment direction '{directionId:D}' does not exist on a project object.");
+                errors.Add($"CarryObject attachment direction '{directionId.Value:D}' does not exist on a project object.");
             }
         }
         if (pointOwner is not null && directionOwner is not null && pointOwner.ObjectId != directionOwner.ObjectId)
