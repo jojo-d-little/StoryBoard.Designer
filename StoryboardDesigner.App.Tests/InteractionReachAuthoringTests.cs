@@ -5,6 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Storyboard.Shared.DesignerContracts;
+using Storyboard.Shared.GameServices.Bootstrap;
+using Storyboard.Shared.GameManager;
+using Storyboard.Shared.GameStateData;
 using Storyboard.Shared.RuntimeContracts.Enums;
 using StoryboardDesigner.App.Models;
 using StoryboardDesigner.App.Services;
@@ -19,6 +22,90 @@ namespace StoryboardDesigner.App.Tests;
 
 public sealed class InteractionReachAuthoringTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void InteractionActions_RealEditorPreservesOmittedFalseAndTrueThroughCloneSaveReopenAndRuntimeExport() => OnSta(() =>
+    {
+        var room = new Room { Name = "Interaction controls" };
+        var project = Project(room);
+        ScopeHierarchy.AttachParents(project);
+        var configured = new (CommandActionType Type, bool? Approach, bool? Guard)[]
+        {
+            (CommandActionType.OpenObject, null, true),
+            (CommandActionType.CloseObject, false, null),
+            (CommandActionType.UnlockObject, true, false),
+            (CommandActionType.LockObject, false, true)
+        };
+
+        foreach (var (type, approach, guard) in configured)
+        {
+            var action = new CommandAction { Name = type.ToString(), ActionType = type, NoVerbLinkage = true };
+            var dialog = ActionDialog(project, room, action);
+            Show(dialog, () =>
+            {
+                ((CheckBox)dialog.FindName("InteractionAutomaticApproachCheckBox")).IsChecked = approach;
+                ((CheckBox)dialog.FindName("InteractionEnforceReachCheckBox")).IsChecked = guard;
+                Click(dialog, "Save");
+            });
+
+            Assert.Equal(new InteractionActionPayload(type, approach, guard), action.Payload);
+            var cloned = new CommandAction { ActionType = type };
+            cloned.Payload = action.CreatePayloadSnapshot();
+            Assert.Equal(action.Payload, cloned.Payload);
+            room.AvailableActions.Add(action);
+        }
+
+        var folder = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, "InteractionControls.sbe.json");
+            var exporter = new JsonExportService();
+            exporter.SaveProjectModel(path, project);
+            var reopened = Assert.IsType<ProjectModel>(exporter.TryLoadProjectModel(path));
+            var reopenedActions = reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().AvailableActions;
+            foreach (var (type, approach, guard) in configured)
+            {
+                Assert.Equal(new InteractionActionPayload(type, approach, guard), reopenedActions.Single(a => a.ActionType == type).Payload);
+            }
+
+            var runtimeProjectPath = exporter.ExportCleanProjectV1(path, reopened);
+            var runtimePath = Path.Combine(folder, "GameRuntimeJson", "Room", room.Id.ToString("D").ToUpperInvariant() + ".runtime.json");
+            using var runtime = JsonDocument.Parse(File.ReadAllText(runtimePath));
+            foreach (var (type, approach, guard) in configured)
+            {
+                var payload = runtime.RootElement.GetProperty("availableGameActions").EnumerateArray()
+                    .Single(action => action.GetProperty("actionType").GetString() == type.ToString())
+                    .GetProperty("payload");
+                Assert.Equal(approach.HasValue, payload.TryGetProperty("automaticApproach", out var approachElement));
+                if (approach.HasValue) Assert.Equal(approach.Value, approachElement.GetBoolean());
+                Assert.Equal(guard.HasValue, payload.TryGetProperty("enforceReach", out var guardElement));
+                if (guard.HasValue) Assert.Equal(guard.Value, guardElement.GetBoolean());
+            }
+
+            var loaded = new CleanExportRuntimeLoadedGameLoader().TryLoad(runtimeProjectPath);
+            Assert.NotNull(loaded);
+            var bootstrappedActions = EnumerateScopes(loaded!.WorldSnapshot.Planets)
+                .SelectMany(scope => scope.AvailableActions)
+                .ToDictionary(action => action.ActionType);
+            foreach (var (type, approach, guard) in configured)
+            {
+                var action = bootstrappedActions[type];
+                Assert.Equal(approach, action.AutomaticApproach);
+                Assert.Equal(guard.GetValueOrDefault(), action.EnforceReach);
+            }
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    });
+
+    private static IEnumerable<RuntimeScopeNodeDescriptor> EnumerateScopes(IEnumerable<RuntimeScopeNodeDescriptor> roots)
+    {
+        foreach (var root in roots)
+        {
+            yield return root;
+            foreach (var descendant in EnumerateScopes(root.Children)) yield return descendant;
+        }
+    }
+
     [Fact]
     public void InteractionReach_ActualDialogs_SaveReopenAndCleanExportPreserveDefaultsTargetsAndBranches() => OnSta(() =>
     {

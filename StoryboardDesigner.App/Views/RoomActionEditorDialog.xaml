@@ -624,6 +624,22 @@
                                Text="Container target is resolved from the command secondary object (for example: put key in knapsack)." />
                 </Grid>
 
+                <Grid x:Name="InteractionActionEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
+                               Text="These settings apply independently to this action. Automatic approach is used for eligible direct player commands; the reach guard also applies to linked actions and sequences." />
+                    <CheckBox x:Name="InteractionAutomaticApproachCheckBox" Grid.Row="1" Margin="0,0,0,10" IsThreeState="True"
+                              Content="Automatic approach (omitted defaults off)"
+                              ToolTip="Move the physical player into interaction reach before this action when an eligible direct command invokes it. This setting is independent of the reach guard." />
+                    <CheckBox x:Name="InteractionEnforceReachCheckBox" Grid.Row="2" IsThreeState="True"
+                              Content="Enforce interaction reach (omitted defaults off)"
+                              ToolTip="Check the physical player's horizontal and vertical reach immediately before this action. Explicit false preserves remote action behavior." />
+                </Grid>
+
                 <Grid x:Name="CarryObjectEditorPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />

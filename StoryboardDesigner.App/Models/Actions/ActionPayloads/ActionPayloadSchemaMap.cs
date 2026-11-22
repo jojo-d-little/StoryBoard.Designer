@@ -34,10 +34,10 @@ public static class ActionPayloadSchemaMap
             [CommandActionType.CheckObjectSetContainsObject] = new(CommandActionType.CheckObjectSetContainsObject, typeof(CheckObjectSetContainsObjectPayload), []),
             [CommandActionType.NavigateObjectSetToAdjacent] = new(CommandActionType.NavigateObjectSetToAdjacent, typeof(NavigateObjectSetToAdjacentPayload), []),
             [CommandActionType.ClearObjectPresentationCues] = new(CommandActionType.ClearObjectPresentationCues, typeof(ClearObjectPresentationCuesPayload), [nameof(CommandAction.ObjectPresentationCueObjectId)]),
-            [CommandActionType.OpenObject] = new(CommandActionType.OpenObject, typeof(EchoPayload), []),
-            [CommandActionType.CloseObject] = new(CommandActionType.CloseObject, typeof(EchoPayload), []),
-            [CommandActionType.UnlockObject] = new(CommandActionType.UnlockObject, typeof(EchoPayload), []),
-            [CommandActionType.LockObject] = new(CommandActionType.LockObject, typeof(EchoPayload), []),
+            [CommandActionType.OpenObject] = new(CommandActionType.OpenObject, typeof(InteractionActionPayload), []),
+            [CommandActionType.CloseObject] = new(CommandActionType.CloseObject, typeof(InteractionActionPayload), []),
+            [CommandActionType.UnlockObject] = new(CommandActionType.UnlockObject, typeof(InteractionActionPayload), []),
+            [CommandActionType.LockObject] = new(CommandActionType.LockObject, typeof(InteractionActionPayload), []),
             [CommandActionType.SetActiveRoomObject] = new(CommandActionType.SetActiveRoomObject, typeof(SetActiveRoomObjectPayload), [nameof(CommandAction.SelectionCueEffectKey)]),
             [CommandActionType.SelectRoomObjectByPoint] = new(CommandActionType.SelectRoomObjectByPoint, typeof(SelectRoomObjectByPointPayload), [nameof(CommandAction.SelectionCueEffectKey)]),
             [CommandActionType.ClearActiveRoomObjects] = new(CommandActionType.ClearActiveRoomObjects, typeof(ClearActiveRoomObjectsPayload), [nameof(CommandAction.ClearActiveRoomObjectsScope)]),
@@ -67,6 +67,8 @@ public static class ActionPayloadSchemaMap
     public static bool IsPayloadCompatible(CommandActionType actionType, IActionPayload payload)
     {
         var entry = Get(actionType);
-        return entry.PayloadType is not null && entry.PayloadType.IsInstanceOfType(payload);
+        return entry.PayloadType is not null
+            && entry.PayloadType.IsInstanceOfType(payload)
+            && (payload is not InteractionActionPayload interaction || interaction.ActionType == actionType);
     }
 }

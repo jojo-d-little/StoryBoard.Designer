@@ -861,6 +861,7 @@ public partial class RoomActionEditorDialog : Window
         VariableEditorPanel.Visibility = Visibility.Collapsed;
         PutObjectInContainerEditorPanel.Visibility = Visibility.Collapsed;
         CarryObjectEditorPanel.Visibility = Visibility.Collapsed;
+        InteractionActionEditorPanel.Visibility = Visibility.Collapsed;
         MoveToEditorPanel.Visibility = Visibility.Collapsed;
         NavigateToAdjacentEditorPanel.Visibility = Visibility.Collapsed;
         DropCarriedObjectEditorPanel.Visibility = Visibility.Collapsed;
@@ -1016,6 +1017,11 @@ public partial class RoomActionEditorDialog : Window
             case CommandActionType.CloseObject:
             case CommandActionType.UnlockObject:
             case CommandActionType.LockObject:
+                var interactionPayload = ActionPayloadAccessors.GetInteractionActionPayload(_workingCopy);
+                InteractionAutomaticApproachCheckBox.IsChecked = interactionPayload.AutomaticApproach;
+                InteractionEnforceReachCheckBox.IsChecked = interactionPayload.EnforceReach;
+                InteractionActionEditorPanel.Visibility = Visibility.Visible;
+                break;
             case CommandActionType.NavigateDirection:
             case CommandActionType.ManageNarrativePhaseAmbientSounds:
                 break;
@@ -1061,6 +1067,7 @@ public partial class RoomActionEditorDialog : Window
             || VariableEditorPanel.Visibility == Visibility.Visible
             || PutObjectInContainerEditorPanel.Visibility == Visibility.Visible
             || CarryObjectEditorPanel.Visibility == Visibility.Visible
+            || InteractionActionEditorPanel.Visibility == Visibility.Visible
             || MoveToEditorPanel.Visibility == Visibility.Visible
             || NavigateToAdjacentEditorPanel.Visibility == Visibility.Visible
             || DropCarriedObjectEditorPanel.Visibility == Visibility.Visible
@@ -1344,6 +1351,13 @@ public partial class RoomActionEditorDialog : Window
         if (_workingCopy.ActionType == CommandActionType.NavigateToAdjacent)
         {
             _workingCopy.Payload = new NavigatePayload(NavigateAutomaticApproachCheckBox.IsChecked);
+        }
+        if (_workingCopy.ActionType is CommandActionType.OpenObject or CommandActionType.CloseObject or CommandActionType.UnlockObject or CommandActionType.LockObject)
+        {
+            ActionPayloadAccessors.SetInteractionActionSettings(
+                _workingCopy,
+                InteractionAutomaticApproachCheckBox.IsChecked,
+                InteractionEnforceReachCheckBox.IsChecked);
         }
 
         if ((_workingCopy.ActionType == CommandActionType.PutObjectInContainer

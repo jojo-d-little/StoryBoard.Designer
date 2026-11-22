@@ -2,6 +2,23 @@ namespace StoryboardDesigner.App.Models;
 
 public static class ActionPayloadAccessors
 {
+    public static InteractionActionPayload GetInteractionActionPayload(CommandAction action)
+    {
+        return action.Payload is InteractionActionPayload payload && payload.ActionType == action.ActionType
+            ? payload
+            : new InteractionActionPayload(action.ActionType);
+    }
+
+    public static void SetInteractionActionSettings(CommandAction action, bool? automaticApproach, bool? enforceReach)
+    {
+        if (action.ActionType is not (CommandActionType.OpenObject or CommandActionType.CloseObject or CommandActionType.UnlockObject or CommandActionType.LockObject))
+        {
+            return;
+        }
+
+        action.Payload = new InteractionActionPayload(action.ActionType, automaticApproach, enforceReach);
+    }
+
     public static Guid? GetSynonymTargetActionId(CommandAction action)
     {
         return action.GetSynonymTargetActionId();

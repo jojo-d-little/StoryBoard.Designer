@@ -3053,9 +3053,9 @@ public sealed class JsonExportService : IJsonExportService
                     Target = ((CheckReachPayload)action.Payload!).Target
                 },
                 CommandActionType.ClearActiveRoomObjects => BuildClearActiveRoomObjectsPayloadElement(clearActivePayload.ClearScope),
-                CommandActionType.CloseObject => BuildCloseObjectPayloadElement(),
+                CommandActionType.CloseObject => BuildCloseObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.InvokeProcedure => BuildInvokeProcedurePayloadElement(procedureId),
-                CommandActionType.LockObject => BuildLockObjectPayloadElement(),
+                CommandActionType.LockObject => BuildLockObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.StartTimer => BuildStartTimerPayloadElement(startTimerKey, startTimerOwnerScopeKindOverride),
                 CommandActionType.CancelTimer => BuildCancelTimerPayloadElement(cancelTimerKey, cancelTimerScopeQualifierKind, cancelTimerScopeQualifierId),
                 CommandActionType.StartSequence => BuildStartSequencePayloadElement(startSequenceId),
@@ -3079,7 +3079,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.NavigateDirection => BuildNavigateDirectionPayloadElement(),
                 CommandActionType.NavigateDirectionPreFlightCheck => BuildNavigateDirectionPreFlightCheckPayloadElement(),
                 CommandActionType.NavigateToAdjacent => BuildNavigateToAdjacentPayloadElement(ActionPayloadAccessors.GetNavigatePayload(action)),
-                CommandActionType.OpenObject => BuildOpenObjectPayloadElement(),
+                CommandActionType.OpenObject => BuildOpenObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.PutObjectInContainer => BuildPutObjectInContainerPayloadElement(containerTransfer),
                 CommandActionType.RemoveObjectFromContainer => BuildRemoveObjectFromContainerPayloadElement(containerTransfer.TargetContainerId),
                 CommandActionType.BuildCompositeByTarget => BuildBuildCompositeByTargetPayloadElement(compositeByTargetPayload),
@@ -3096,7 +3096,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.SetFlag => BuildSetFlagPayloadElement(ActionPayloadAccessors.GetSetFlagName(action), ActionPayloadAccessors.GetSetFlagValue(action)),
                 CommandActionType.Synonym => BuildSynonymPayloadElement(synonymTargetActionId),
                 CommandActionType.ClearRoomObjectSelections => BuildClearRoomObjectSelectionsPayloadElement(clearSelectionsPayload.ClearScope),
-                CommandActionType.UnlockObject => BuildUnlockObjectPayloadElement(),
+                CommandActionType.UnlockObject => BuildUnlockObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.LinkedActions => BuildLinkedActionsPayloadElement(action, actionLookup),
                 _ => null
             },
@@ -3234,6 +3234,17 @@ public sealed class JsonExportService : IJsonExportService
             && action.Payload is ProjectPutObjectInContainerActionPayloadDto putPayload)
         {
             model.Payload = new ContainerTransferPayload(putPayload.TargetContainerId ?? string.Empty);
+        }
+        if (actionType is CommandActionType.OpenObject or CommandActionType.CloseObject or CommandActionType.UnlockObject or CommandActionType.LockObject)
+        {
+            model.Payload = action.Payload switch
+            {
+                ProjectOpenObjectActionPayloadDto open => new InteractionActionPayload(actionType, open.AutomaticApproach, open.EnforceReach),
+                ProjectCloseObjectActionPayloadDto close => new InteractionActionPayload(actionType, close.AutomaticApproach, close.EnforceReach),
+                ProjectUnlockObjectActionPayloadDto unlock => new InteractionActionPayload(actionType, unlock.AutomaticApproach, unlock.EnforceReach),
+                ProjectLockObjectActionPayloadDto lockPayload => new InteractionActionPayload(actionType, lockPayload.AutomaticApproach, lockPayload.EnforceReach),
+                _ => new InteractionActionPayload(actionType)
+            };
         }
         if (actionType == CommandActionType.CarryObject
             && action.Payload is ProjectCarryObjectActionPayloadDto carryPayload)
@@ -7820,9 +7831,9 @@ public sealed class JsonExportService : IJsonExportService
                     Target = ((CheckReachPayload)action.Payload!).Target
                 },
                 CommandActionType.ClearActiveRoomObjects => BuildCleanClearActiveRoomObjectsPayloadElement(ActionPayloadAccessors.GetClearActiveRoomObjectsPayload(action).ClearScope),
-                CommandActionType.CloseObject => BuildCleanCloseObjectPayloadElement(),
+                CommandActionType.CloseObject => BuildCleanCloseObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.InvokeProcedure => BuildCleanInvokeProcedurePayloadElement(procedureId),
-                CommandActionType.LockObject => BuildCleanLockObjectPayloadElement(),
+                CommandActionType.LockObject => BuildCleanLockObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.StartTimer => BuildCleanStartTimerPayloadElement(startTimerKey, startTimerOwnerScopeKindOverride),
                 CommandActionType.CancelTimer => BuildCleanCancelTimerPayloadElement(cancelTimerKey, cancelTimerScopeQualifierKind, cancelTimerScopeQualifierId),
                 CommandActionType.StartSequence => BuildCleanStartSequencePayloadElement(startSequenceId),
@@ -7839,7 +7850,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.NavigateDirection => BuildCleanNavigateDirectionPayloadElement(),
                 CommandActionType.NavigateDirectionPreFlightCheck => BuildCleanNavigateDirectionPreFlightCheckPayloadElement(),
                 CommandActionType.NavigateToAdjacent => BuildCleanNavigateToAdjacentPayloadElement(ActionPayloadAccessors.GetNavigatePayload(action)),
-                CommandActionType.OpenObject => BuildCleanOpenObjectPayloadElement(),
+                CommandActionType.OpenObject => BuildCleanOpenObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.PutObjectInContainer => BuildCleanPutObjectInContainerPayloadElement(containerTransfer),
                 CommandActionType.RemoveObjectFromContainer => BuildCleanRemoveObjectFromContainerPayloadElement(containerTransfer.TargetContainerId),
                 CommandActionType.BuildCompositeByTarget => BuildCleanBuildCompositeByTargetPayloadElement(compositeByTargetPayload),
@@ -7863,7 +7874,7 @@ public sealed class JsonExportService : IJsonExportService
                     ActionPayloadAccessors.GetTriggerParticleEffectQuantityMultiplierBinding(action)),
                 CommandActionType.Synonym => BuildCleanSynonymPayloadElement(synonymTargetActionId),
                 CommandActionType.ClearRoomObjectSelections => BuildCleanClearRoomObjectSelectionsPayloadElement(clearSelectionsPayload.ClearScope),
-                CommandActionType.UnlockObject => BuildCleanUnlockObjectPayloadElement(),
+                CommandActionType.UnlockObject => BuildCleanUnlockObjectPayloadElement(ActionPayloadAccessors.GetInteractionActionPayload(action)),
                 CommandActionType.LinkedActions => BuildCleanLinkedActionsPayloadElement(action, actionLookup),
                 _ => null
             },
@@ -8597,24 +8608,24 @@ public sealed class JsonExportService : IJsonExportService
         return new ProjectEchoMessageActionPayloadDto();
     }
 
-    private static ProjectCommandActionPayloadBaseDto BuildOpenObjectPayloadElement()
+    private static ProjectCommandActionPayloadBaseDto BuildOpenObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new ProjectOpenObjectActionPayloadDto();
+        return new ProjectOpenObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static ProjectCommandActionPayloadBaseDto BuildCloseObjectPayloadElement()
+    private static ProjectCommandActionPayloadBaseDto BuildCloseObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new ProjectCloseObjectActionPayloadDto();
+        return new ProjectCloseObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static ProjectCommandActionPayloadBaseDto BuildUnlockObjectPayloadElement()
+    private static ProjectCommandActionPayloadBaseDto BuildUnlockObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new ProjectUnlockObjectActionPayloadDto();
+        return new ProjectUnlockObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static ProjectCommandActionPayloadBaseDto BuildLockObjectPayloadElement()
+    private static ProjectCommandActionPayloadBaseDto BuildLockObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new ProjectLockObjectActionPayloadDto();
+        return new ProjectLockObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
     private static ProjectCommandActionPayloadBaseDto BuildMoveRoomObjectOnGridPayloadElement(MoveRoomObjectOnGridPayload movePayload)
@@ -9121,24 +9132,24 @@ public sealed class JsonExportService : IJsonExportService
         return new RuntimeEchoMessageActionPayloadDto();
     }
 
-    private static RuntimeCommandActionPayloadBaseDto BuildCleanOpenObjectPayloadElement()
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanOpenObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new RuntimeOpenObjectActionPayloadDto();
+        return new RuntimeOpenObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static RuntimeCommandActionPayloadBaseDto BuildCleanCloseObjectPayloadElement()
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanCloseObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new RuntimeCloseObjectActionPayloadDto();
+        return new RuntimeCloseObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static RuntimeCommandActionPayloadBaseDto BuildCleanUnlockObjectPayloadElement()
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanUnlockObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new RuntimeUnlockObjectActionPayloadDto();
+        return new RuntimeUnlockObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
-    private static RuntimeCommandActionPayloadBaseDto BuildCleanLockObjectPayloadElement()
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanLockObjectPayloadElement(InteractionActionPayload payload)
     {
-        return new RuntimeLockObjectActionPayloadDto();
+        return new RuntimeLockObjectActionPayloadDto { AutomaticApproach = payload.AutomaticApproach, EnforceReach = payload.EnforceReach };
     }
 
     private static RuntimeCommandActionPayloadBaseDto BuildCleanMoveRoomObjectOnGridPayloadElement(MoveRoomObjectOnGridPayload movePayload)
