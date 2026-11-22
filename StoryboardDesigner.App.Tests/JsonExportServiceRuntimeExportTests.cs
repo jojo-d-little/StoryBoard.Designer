@@ -1276,6 +1276,93 @@ public class JsonExportServiceRuntimeExportTests
     }
 
     [Fact]
+    public void ExportRuntimeProjectV1_PreservesMoveToGoalsExplicitFlagsAndOmittedDefaults()
+    {
+        var service = new JsonExportService();
+        var tempRoot = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var exact = new CommandAction
+            {
+                Name = "Walk to point",
+                ActionType = CommandActionType.MoveTo,
+                Payload = new MoveToPayload("CurrentPlayer", "ExactPosition", 320, 160),
+                OutcomeMessageMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["ReachedDestination"] = "Arrived.",
+                    ["NoRoute"] = "There is no clear route."
+                }
+            };
+            var relative = new CommandAction
+            {
+                Name = "Approach target",
+                ActionType = CommandActionType.MoveTo,
+                Payload = new MoveToPayload(GoalMode: "ObjectRelative", Target: "ThisObject",
+                    MaximumHorizontalDistanceCells: 2, MaximumVerticalDistance: 1,
+                    Side: "North", Facing: "NorthEast")
+            };
+            var carry = new CommandAction
+            {
+                Name = "Pick up",
+                ActionType = CommandActionType.CarryObject,
+                Payload = new CarryObjectPayload(null, null, null, true, false)
+            };
+            var push = new CommandAction
+            {
+                Name = "Push",
+                ActionType = CommandActionType.PushRoomObjectOnGrid,
+                Payload = new PushRoomObjectOnGridPayload(automaticApproach: true)
+            };
+            var navigate = new CommandAction
+            {
+                Name = "Navigate",
+                ActionType = CommandActionType.NavigateToAdjacent,
+                Payload = new NavigatePayload(false)
+            };
+            var carryDefault = new CommandAction { Name = "Carry default", ActionType = CommandActionType.CarryObject, Payload = new CarryObjectPayload(null, null, null) };
+            var pushDefault = new CommandAction { Name = "Push default", ActionType = CommandActionType.PushRoomObjectOnGrid, Payload = new PushRoomObjectOnGridPayload() };
+            var navigateDefault = new CommandAction { Name = "Navigate default", ActionType = CommandActionType.NavigateToAdjacent, Payload = new NavigatePayload() };
+            var room = new Room { Name = "Room", AvailableActions = [exact, relative, carry, push, navigate, carryDefault, pushDefault, navigateDefault] };
+            var area = new Area { Name = "Area", Rooms = [room] };
+            var country = new Country { Name = "Country", Areas = [area] };
+            var planet = new Planet { Name = "Planet", Countries = [country] };
+            var project = new ProjectModel { Name = "MoveToAuthoring", Planets = [planet] };
+            var projectFilePath = Path.Combine(tempRoot, "MoveToAuthoring.sbe.json");
+
+            service.ExportCleanProjectV1(projectFilePath, project);
+
+            using var roomDoc = JsonDocument.Parse(File.ReadAllText(BuildRuntimeRoomPath(projectFilePath, room.Id), Encoding.UTF8));
+            var actions = roomDoc.RootElement.GetProperty("availableGameActions").EnumerateArray()
+                .ToDictionary(action => action.GetProperty("name").GetString()!, StringComparer.Ordinal);
+            var exactPayload = actions["Walk to point"].GetProperty("payload");
+            Assert.Equal("ExactPosition", exactPayload.GetProperty("goalMode").GetString());
+            Assert.Equal(320, exactPayload.GetProperty("x").GetDouble());
+            Assert.Equal(160, exactPayload.GetProperty("y").GetDouble());
+            Assert.False(exactPayload.TryGetProperty("target", out _));
+            Assert.Equal("Arrived.", actions["Walk to point"].GetProperty("outcomeMessageMap").GetProperty("ReachedDestination").GetString());
+
+            var relativePayload = actions["Approach target"].GetProperty("payload");
+            Assert.Equal("ObjectRelative", relativePayload.GetProperty("goalMode").GetString());
+            Assert.Equal(2, relativePayload.GetProperty("maximumHorizontalDistanceCells").GetDouble());
+            Assert.Equal("NorthEast", relativePayload.GetProperty("facing").GetString());
+
+            Assert.True(actions["Pick up"].GetProperty("payload").GetProperty("automaticApproach").GetBoolean());
+            Assert.False(actions["Pick up"].GetProperty("payload").GetProperty("enforceRoomPickupReach").GetBoolean());
+            Assert.True(actions["Push"].GetProperty("payload").GetProperty("automaticApproach").GetBoolean());
+            Assert.False(actions["Navigate"].GetProperty("payload").GetProperty("automaticApproach").GetBoolean());
+            Assert.False(actions["Carry default"].GetProperty("payload").TryGetProperty("automaticApproach", out _));
+            Assert.False(actions["Carry default"].GetProperty("payload").TryGetProperty("enforceRoomPickupReach", out _));
+            Assert.False(actions["Push default"].GetProperty("payload").TryGetProperty("automaticApproach", out _));
+            Assert.False(actions["Navigate default"].GetProperty("payload").TryGetProperty("automaticApproach", out _));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ExportRuntimeProjectV1_EmitsProcedureId_ForInvokeProcedureActions()
     {
         var service = new JsonExportService();

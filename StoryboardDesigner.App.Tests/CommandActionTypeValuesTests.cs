@@ -25,6 +25,13 @@ public sealed class CommandActionTypeValuesTests
     }
 
     [Fact]
+    public void All_IncludesMoveTo_WithoutMakingItAvailableInLinkedFlows()
+    {
+        Assert.Contains(CommandActionType.MoveTo, CommandActionTypeValues.All);
+        Assert.DoesNotContain(CommandActionType.MoveTo, CommandActionTypeValues.LinkedFlowAllowed);
+    }
+
+    [Fact]
     public void LinkedFlowAllowed_IncludesNavigateToAdjacent()
     {
         Assert.Contains(CommandActionType.NavigateToAdjacent, CommandActionTypeValues.LinkedFlowAllowed);

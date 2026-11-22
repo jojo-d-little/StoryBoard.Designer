@@ -47,12 +47,19 @@ public static class CommandActionSummaryPresenter
             CommandActionType.SetPhase => BuildSetPhaseSummary(action),
             CommandActionType.TriggerParticleEffect => BuildTriggerParticleEffectSummary(action),
             CommandActionType.NavigateDirection => "Navigate via traversal",
+            CommandActionType.NavigateToAdjacent => ActionPayloadAccessors.GetNavigatePayload(action).AutomaticApproach switch
+            {
+                true => "Navigate via traversal with automatic approach",
+                false => "Navigate via traversal (automatic approach off)",
+                null => "Navigate via traversal (automatic approach defaults off)"
+            },
             CommandActionType.NavigateDirectionPreFlightCheck => "Check requested direction is traversable",
             CommandActionType.CheckCommandContext => BuildCommandContextSummary(action),
             CommandActionType.CheckReach => action.Payload is CheckReachPayload reach
                 ? $"Reach: {reach.Actor} → {reach.Target}"
                 : "Choose reach actor and target",
             CommandActionType.MoveRoomObjectOnGrid => BuildMoveRoomObjectOnGridSummary(action),
+            CommandActionType.MoveTo => BuildMoveToSummary(action),
             CommandActionType.MoveRoomObjectByPoints => BuildMoveRoomObjectByPointsSummary(action),
             CommandActionType.RotateRoomObjectOnGrid => BuildRotateRoomObjectOnGridSummary(action),
             CommandActionType.StackRoomObjectOnAnother => BuildStackRoomObjectOnAnotherSummary(action),
@@ -256,6 +263,18 @@ public static class CommandActionSummaryPresenter
         var partial = payload.AllowPartialMove ? "allow partial" : "full only";
         var jump = payload.AllowJumpOver ? "jump-over path" : "no jump-over";
         return $"Move -> dir: {direction}; cells: {payload.DistanceInCells}; {partial}; {jump}; effect: {PresentationEffectsCatalogService.GetMovementEffectDisplayName(payload.MovementEffectKey)}";
+    }
+
+    private static string BuildMoveToSummary(CommandAction action)
+    {
+        var payload = ActionPayloadAccessors.GetMoveToPayload(action);
+        var goal = payload.GoalMode switch
+        {
+            "ExactPosition" => $"position ({payload.X?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"}, {payload.Y?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "?"})",
+            "ObjectRelative" => $"target {payload.Target ?? "command target"}",
+            _ => "command-resolved goal"
+        };
+        return $"Move to {goal} as {payload.Actor ?? "command actor"}";
     }
 
     private static string BuildMoveRoomObjectByPointsSummary(CommandAction action)

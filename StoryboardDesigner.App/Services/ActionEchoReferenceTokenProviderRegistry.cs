@@ -76,6 +76,7 @@ public sealed class ActionEchoReferenceTokenProviderRegistry
             new BreakCompositeItemActionEchoReferenceTokenProvider(),
             new MoveRoomObjectOnGridActionEchoReferenceTokenProvider(),
             new ManifestActionEchoReferenceTokenProvider(CommandActionType.PushRoomObjectOnGrid),
+            new ManifestActionEchoReferenceTokenProvider(CommandActionType.MoveTo),
             new MoveRoomObjectByPointsActionEchoReferenceTokenProvider(),
             new RotateRoomObjectOnGridActionEchoReferenceTokenProvider(),
             new SelectRoomObjectByPointActionEchoReferenceTokenProvider(),

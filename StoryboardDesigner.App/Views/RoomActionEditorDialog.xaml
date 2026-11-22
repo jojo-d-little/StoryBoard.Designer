@@ -626,7 +626,7 @@
 
                 <Grid x:Name="CarryObjectEditorPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="150" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                     <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap"
@@ -639,6 +639,10 @@
                     <ComboBox x:Name="CarryAttachmentPointComboBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" IsEditable="False" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Optional override. Leave blank to use the actor's preferred available point." />
                     <TextBlock Grid.Row="4" Text="Direction override" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <ComboBox x:Name="CarryAttachmentDirectionComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="False" DisplayMemberPath="Label" SelectedValuePath="Id" ToolTip="Optional override. Leave blank to use the selected point's default or sole actor direction." />
+                    <TextBlock Grid.Row="5" Text="Automatic approach" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <CheckBox x:Name="CarryAutomaticApproachCheckBox" Grid.Row="5" Grid.Column="1" Margin="0,0,0,10" IsThreeState="True" Content="Enable (omitted defaults off)" />
+                    <TextBlock Grid.Row="6" Text="Pickup reach guard" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <CheckBox x:Name="CarryEnforceReachCheckBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,10" IsThreeState="True" Content="Enforce (omitted defaults on)" />
                 </Grid>
 
                 <Grid x:Name="DropCarriedObjectEditorPanel" Visibility="Collapsed">
@@ -748,7 +752,7 @@
 
                 <Grid x:Name="PushRoomObjectOnGridEditorPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
@@ -771,6 +775,53 @@
                     <ComboBox x:Name="PushMovementEffectTextBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" ToolTip="Optional presentation-effects catalog key." />
                     <TextBlock Grid.Row="8" Text="Travel Visualization" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <ComboBox x:Name="PushTravelVisualizationModeComboBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional travel animation mode; blank uses the runtime default." />
+                    <TextBlock Grid.Row="9" Text="Automatic approach" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <CheckBox x:Name="PushAutomaticApproachCheckBox" Grid.Row="9" Grid.Column="1" Margin="0,0,0,10" IsThreeState="True" Content="Enable (omitted defaults off)" />
+                </Grid>
+
+                <Grid x:Name="NavigateToAdjacentEditorPanel" Visibility="Collapsed">
+                    <CheckBox x:Name="NavigateAutomaticApproachCheckBox" IsThreeState="True" Content="Automatic approach (omitted defaults off)" ToolTip="Move the player to the selected traversal's existing source-room spawn before navigation." />
+                </Grid>
+
+                <Grid x:Name="MoveToEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,0,10" Foreground="#4B5563" TextWrapping="Wrap" Text="Move within the current room. Leave goal values blank to resolve the exact position or object-relative goal from the initiating command; omitted object distances use the actor's reach." />
+                    <TextBlock Grid.Row="1" Text="Actor Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToActorTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: CurrentPlayer or actor UUID." />
+                    <TextBlock Grid.Row="2" Text="Goal Mode" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="MoveToGoalModeComboBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" SelectedIndex="0">
+                        <ComboBoxItem Content="Command Resolved" /><ComboBoxItem Content="Exact Position" /><ComboBoxItem Content="Object Relative" />
+                    </ComboBox>
+                    <TextBlock Grid.Row="3" Text="Position X (room pixels)" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToXTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" />
+                    <TextBlock Grid.Row="4" Text="Position Y (room pixels)" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToYTextBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" />
+                    <TextBlock Grid.Row="5" Text="Target Override" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToTargetTextBox" Grid.Row="5" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional: ThisObject, CurrentPlayer or placed object UUID." />
+                    <TextBlock Grid.Row="6" Text="Maximum Horizontal Distance" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToHorizontalTextBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,10" />
+                    <TextBlock Grid.Row="7" Text="Maximum Vertical Distance" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToVerticalTextBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,10" />
+                    <TextBlock Grid.Row="8" Text="Required Side" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToSideTextBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional direction from target to actor." />
+                    <TextBlock Grid.Row="9" Text="Final Facing" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <TextBox x:Name="MoveToFacingTextBox" Grid.Row="9" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional required final facing." />
+                    <TextBlock Grid.Row="10" Text="Movement Effect" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="MoveToMovementEffectComboBox"
+                              Grid.Row="10"
+                              Grid.Column="1"
+                              Margin="0,0,0,10"
+                              IsEditable="True"
+                              ItemTemplate="{StaticResource MovementEffectChoiceTemplate}"
+                              TextSearch.TextPath="EffectKey"
+                              ToolTip="Optional presentation effect key." />
+                    <TextBlock Grid.Row="11" Text="Travel Visualization" VerticalAlignment="Center" Margin="0,0,8,10" />
+                    <ComboBox x:Name="MoveToTravelVisualizationModeComboBox" Grid.Row="11" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional travel animation mode; blank uses normal leg presentation." />
                 </Grid>
 
                 <Grid x:Name="MoveRoomObjectByPointsEditorPanel" Visibility="Collapsed">

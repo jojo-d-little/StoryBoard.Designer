@@ -184,6 +184,7 @@ internal static class CommandActionPayloadCoordinator
             CommandActionType.TriggerParticleEffect => new TriggerParticleEffectPayload(null),
             CommandActionType.PutObjectInContainer => new ContainerTransferPayload(string.Empty),
             CommandActionType.CarryObject => new CarryObjectPayload(null, null, null),
+            CommandActionType.MoveTo => new MoveToPayload(),
             CommandActionType.DropCarriedObject => new DropCarriedObjectPayload(),
             CommandActionType.RemoveObjectFromContainer => new ContainerTransferPayload(string.Empty),
             CommandActionType.MoveRoomObjectOnGrid => new MoveRoomObjectOnGridPayload(),
@@ -259,7 +260,7 @@ internal static class CommandActionPayloadCoordinator
                     AnchorKey = triggerParticleEffect.QuantityMultiplierBinding.AnchorKey
                 }),
             ContainerTransferPayload transfer => new ContainerTransferPayload(transfer.TargetContainerId),
-            CarryObjectPayload carry => new CarryObjectPayload(carry.Actor, carry.Item, carry.CarryAttachment is null ? null : carry.CarryAttachment with { }),
+            CarryObjectPayload carry => new CarryObjectPayload(carry.Actor, carry.Item, carry.CarryAttachment is null ? null : carry.CarryAttachment with { }, carry.AutomaticApproach, carry.EnforceRoomPickupReach),
             DropCarriedObjectPayload drop => drop with { },
             MoveRoomObjectOnGridPayload move => new MoveRoomObjectOnGridPayload(
                 move.DirectionToken,
@@ -271,7 +272,8 @@ internal static class CommandActionPayloadCoordinator
                 move.TargetObjectId),
             PushRoomObjectOnGridPayload push => new PushRoomObjectOnGridPayload(
                 push.Actor, push.Target, push.DirectionToken, push.DestinationToken,
-                push.DistanceInCells, push.DefaultDistanceInCells, push.MovementEffectKey, push.TravelVisualizationMode),
+                push.DistanceInCells, push.DefaultDistanceInCells, push.MovementEffectKey, push.TravelVisualizationMode, push.AutomaticApproach),
+            MoveToPayload moveTo => moveTo with { },
             MoveRoomObjectByPointsPayload moveByPoints => new MoveRoomObjectByPointsPayload(
                 moveByPoints.TargetResolutionIntent,
                 moveByPoints.AllowPartialMove,
@@ -314,7 +316,7 @@ internal static class CommandActionPayloadCoordinator
                 cancelTimer.ScopeQualifierId),
             StartSequencePayload startSequence => new StartSequencePayload(startSequence.SequenceId),
             CancelSequencePayload cancelSequence => new CancelSequencePayload(cancelSequence.SequenceId),
-            NavigatePayload => new NavigatePayload(),
+            NavigatePayload navigate => navigate with { },
             NavigateDirectionPreFlightCheckPayload => new NavigateDirectionPreFlightCheckPayload(),
             MaterializeObjectCopyPayload materialize => new MaterializeObjectCopyPayload(materialize.MaterializeSourceObjectId),
             InvokeProcedurePayload invokeProcedure => new InvokeProcedurePayload(invokeProcedure.ProcedureId),

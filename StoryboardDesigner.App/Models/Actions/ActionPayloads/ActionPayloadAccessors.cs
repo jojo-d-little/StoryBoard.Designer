@@ -283,7 +283,7 @@ public static class ActionPayloadAccessors
     public static CarryObjectPayload GetCarryObjectPayload(CommandAction action)
     {
         return action.Payload is CarryObjectPayload payload
-            ? new CarryObjectPayload(payload.Actor, payload.Item, payload.CarryAttachment is null ? null : payload.CarryAttachment with { })
+            ? new CarryObjectPayload(payload.Actor, payload.Item, payload.CarryAttachment is null ? null : payload.CarryAttachment with { }, payload.AutomaticApproach, payload.EnforceRoomPickupReach)
             : new CarryObjectPayload(null, null, null);
     }
 
@@ -295,6 +295,14 @@ public static class ActionPayloadAccessors
         }
 
         return new NavigatePayload();
+    }
+
+    public static MoveToPayload GetMoveToPayload(CommandAction action) =>
+        action.Payload is MoveToPayload payload ? payload with { } : new MoveToPayload();
+
+    public static void SetMoveToPayload(CommandAction action, MoveToPayload payload)
+    {
+        if (action.ActionType == CommandActionType.MoveTo) action.Payload = payload with { };
     }
 
     public static MoveRoomObjectOnGridPayload GetMoveRoomObjectOnGridPayload(CommandAction action)
@@ -341,11 +349,12 @@ public static class ActionPayloadAccessors
     public static void SetPushRoomObjectOnGrid(
         CommandAction action, string? actor, string? target, string? directionToken,
         string? destinationToken, int? distanceInCells, int defaultDistanceInCells,
-        string? movementEffectKey, MovementTravelVisualizationMode? travelVisualizationMode)
+        string? movementEffectKey, MovementTravelVisualizationMode? travelVisualizationMode,
+        bool? automaticApproach = null)
     {
         if (action.ActionType != CommandActionType.PushRoomObjectOnGrid) return;
         action.Payload = new PushRoomObjectOnGridPayload(actor, target, directionToken, destinationToken,
-            distanceInCells, defaultDistanceInCells, movementEffectKey, travelVisualizationMode);
+            distanceInCells, defaultDistanceInCells, movementEffectKey, travelVisualizationMode, automaticApproach);
     }
 
     public static RotateRoomObjectOnGridPayload GetRotateRoomObjectOnGridPayload(CommandAction action)

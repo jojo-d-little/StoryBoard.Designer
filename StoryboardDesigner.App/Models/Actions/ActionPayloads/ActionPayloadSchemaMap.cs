@@ -19,6 +19,7 @@ public static class ActionPayloadSchemaMap
             [CommandActionType.TriggerParticleEffect] = new(CommandActionType.TriggerParticleEffect, typeof(TriggerParticleEffectPayload), [nameof(CommandAction.TriggerParticleEffectObjectId)]),
             [CommandActionType.PutObjectInContainer] = new(CommandActionType.PutObjectInContainer, typeof(ContainerTransferPayload), [nameof(CommandAction.TargetContainerId)]),
             [CommandActionType.CarryObject] = new(CommandActionType.CarryObject, typeof(CarryObjectPayload), []),
+            [CommandActionType.MoveTo] = new(CommandActionType.MoveTo, typeof(MoveToPayload), []),
             [CommandActionType.DropCarriedObject] = new(CommandActionType.DropCarriedObject, typeof(DropCarriedObjectPayload), []),
             [CommandActionType.RemoveObjectFromContainer] = new(CommandActionType.RemoveObjectFromContainer, typeof(ContainerTransferPayload), [nameof(CommandAction.TargetContainerId)]),
             [CommandActionType.MoveRoomObjectOnGrid] = new(CommandActionType.MoveRoomObjectOnGrid, typeof(MoveRoomObjectOnGridPayload), [nameof(CommandAction.MoveDirectionToken), nameof(CommandAction.MoveDistanceInCells), nameof(CommandAction.MoveAllowPartialMove), nameof(CommandAction.MoveAllowJumpOver), nameof(CommandAction.MoveMovementEffectKey), nameof(CommandAction.MoveTravelVisualizationMode), nameof(CommandAction.MoveTargetObjectId)]),

@@ -12,6 +12,63 @@ namespace StoryboardDesigner.App.Tests;
 public class JsonExportServiceProjectStateTests
 {
     [Fact]
+    public void SaveAndLoadProjectModel_RoundTripsMoveToAndApproachAuthoredFieldsAndIds()
+    {
+        var service = new JsonExportService();
+        var tempRoot = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var moveId = Guid.NewGuid();
+            var carryId = Guid.NewGuid();
+            var pushId = Guid.NewGuid();
+            var navigateId = Guid.NewGuid();
+            var actions = new System.Collections.ObjectModel.ObservableCollection<CommandAction>
+            {
+                new() { Id = moveId, Name = "Move to", ActionType = Storyboard.Shared.RuntimeContracts.Enums.CommandActionType.MoveTo,
+                    Payload = new MoveToPayload("CurrentPlayer", "ObjectRelative", Target: "ThisObject", MaximumHorizontalDistanceCells: 2,
+                        MaximumVerticalDistance: 1, Side: "North", Facing: "NorthEast") },
+                new() { Id = carryId, Name = "Carry", ActionType = Storyboard.Shared.RuntimeContracts.Enums.CommandActionType.CarryObject,
+                    Payload = new CarryObjectPayload(null, null, null, true, false) },
+                new() { Id = pushId, Name = "Push", ActionType = Storyboard.Shared.RuntimeContracts.Enums.CommandActionType.PushRoomObjectOnGrid,
+                    Payload = new PushRoomObjectOnGridPayload(automaticApproach: true) },
+                new() { Id = navigateId, Name = "Navigate", ActionType = Storyboard.Shared.RuntimeContracts.Enums.CommandActionType.NavigateToAdjacent,
+                    Payload = new NavigatePayload(false) }
+            };
+            var room = new Room { Name = "Room", AvailableActions = actions };
+            var project = new ProjectModel
+            {
+                Name = "MoveToProjectRoundTrip",
+                Planets = [new Planet { Name = "Planet", Countries = [new Country { Name = "Country", Areas = [new Area { Name = "Area", Rooms = [room] }] }] }]
+            };
+            var path = Path.Combine(tempRoot, "MoveToProjectRoundTrip.sbe.json");
+
+            service.SaveProjectModel(path, project);
+            var loaded = service.TryLoadProjectModel(path);
+            var loadedRoom = Assert.Single(loaded!.Planets.SelectMany(planet => planet.Countries)
+                .SelectMany(country => country.Areas).SelectMany(area => area.Rooms));
+            var loadedMove = loadedRoom.AvailableActions.Single(action => action.Id == moveId);
+            var move = ActionPayloadAccessors.GetMoveToPayload(loadedMove);
+            Assert.Equal("ObjectRelative", move.GoalMode);
+            Assert.Equal("ThisObject", move.Target);
+            Assert.Equal(2, move.MaximumHorizontalDistanceCells);
+            Assert.Equal("NorthEast", move.Facing);
+            Assert.Null(move.X);
+            var clonedMove = Assert.IsType<MoveToPayload>(loadedMove.CreatePayloadSnapshot());
+            Assert.Equal(move, clonedMove);
+            Assert.Equal(moveId, loadedMove.Id);
+            Assert.Equal(true, ActionPayloadAccessors.GetCarryObjectPayload(loadedRoom.AvailableActions.Single(action => action.Id == carryId)).AutomaticApproach);
+            Assert.Equal(false, ActionPayloadAccessors.GetCarryObjectPayload(loadedRoom.AvailableActions.Single(action => action.Id == carryId)).EnforceRoomPickupReach);
+            Assert.Equal(true, ActionPayloadAccessors.GetPushRoomObjectOnGridPayload(loadedRoom.AvailableActions.Single(action => action.Id == pushId)).AutomaticApproach);
+            Assert.Equal(false, ActionPayloadAccessors.GetNavigatePayload(loadedRoom.AvailableActions.Single(action => action.Id == navigateId)).AutomaticApproach);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void SaveProjectModel_RoundTripsRoomPreRoomEntryActionReference()
     {
         var service = new JsonExportService();

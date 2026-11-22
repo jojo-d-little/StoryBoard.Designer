@@ -3063,6 +3063,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.MaterializeObjectCopy => BuildMaterializeObjectCopyPayloadElement(materializeSourceObjectId),
                 CommandActionType.MoveRoomObjectOnGrid => BuildMoveRoomObjectOnGridPayloadElement(movePayload),
                 CommandActionType.PushRoomObjectOnGrid => BuildPushRoomObjectOnGridPayloadElement(pushPayload),
+                CommandActionType.MoveTo => BuildMoveToPayloadElement(ActionPayloadAccessors.GetMoveToPayload(action)),
                 CommandActionType.DropCarriedObject => BuildDropCarriedObjectPayloadElement(ActionPayloadAccessors.GetDropCarriedObjectPayload(action)),
                 CommandActionType.CarryObject => BuildCarryObjectPayloadElement(carryObjectPayload),
                 CommandActionType.MoveRoomObjectByPoints => BuildMoveRoomObjectByPointsPayloadElement(moveByPointsPayload),
@@ -3077,7 +3078,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.ClearObjectPresentationCues => BuildClearObjectPresentationCuesPayloadElement(action),
                 CommandActionType.NavigateDirection => BuildNavigateDirectionPayloadElement(),
                 CommandActionType.NavigateDirectionPreFlightCheck => BuildNavigateDirectionPreFlightCheckPayloadElement(),
-                CommandActionType.NavigateToAdjacent => BuildNavigateToAdjacentPayloadElement(),
+                CommandActionType.NavigateToAdjacent => BuildNavigateToAdjacentPayloadElement(ActionPayloadAccessors.GetNavigatePayload(action)),
                 CommandActionType.OpenObject => BuildOpenObjectPayloadElement(),
                 CommandActionType.PutObjectInContainer => BuildPutObjectInContainerPayloadElement(containerTransfer),
                 CommandActionType.RemoveObjectFromContainer => BuildRemoveObjectFromContainerPayloadElement(containerTransfer.TargetContainerId),
@@ -3242,7 +3243,9 @@ public sealed class JsonExportService : IJsonExportService
                 carryPayload.Item,
                 carryPayload.CarryAttachment is null
                     ? null
-                    : new CarryAttachmentSelection(carryPayload.CarryAttachment.AttachmentPointId, carryPayload.CarryAttachment.AttachmentDirectionId));
+                    : new CarryAttachmentSelection(carryPayload.CarryAttachment.AttachmentPointId, carryPayload.CarryAttachment.AttachmentDirectionId),
+                carryPayload.AutomaticApproach,
+                carryPayload.EnforceRoomPickupReach);
         }
         if (actionType == CommandActionType.DropCarriedObject
             && action.Payload is ProjectDropCarriedObjectActionPayloadDto dropPayload)
@@ -3278,7 +3281,20 @@ public sealed class JsonExportService : IJsonExportService
         {
             ActionPayloadAccessors.SetPushRoomObjectOnGrid(model, pushPayload.Actor, pushPayload.Target,
                 pushPayload.DirectionToken, pushPayload.DestinationToken, pushPayload.DistanceInCells,
-                pushPayload.DefaultDistanceInCells.GetValueOrDefault(1), pushPayload.MovementEffectKey, pushPayload.TravelVisualizationMode);
+                pushPayload.DefaultDistanceInCells.GetValueOrDefault(1), pushPayload.MovementEffectKey, pushPayload.TravelVisualizationMode, pushPayload.AutomaticApproach);
+        }
+
+        if (actionType == CommandActionType.MoveTo && action.Payload is ProjectMoveToActionPayloadDto moveToPayload)
+        {
+            model.Payload = new MoveToPayload(moveToPayload.Actor, moveToPayload.GoalMode,
+                moveToPayload.X, moveToPayload.Y, moveToPayload.Target,
+                moveToPayload.MaximumHorizontalDistanceCells, moveToPayload.MaximumVerticalDistance,
+                moveToPayload.Side?.ToString(), moveToPayload.Facing?.ToString(),
+                moveToPayload.MovementEffectKey, moveToPayload.TravelVisualizationMode);
+        }
+        if (actionType == CommandActionType.NavigateToAdjacent && action.Payload is ProjectNavigateToAdjacentActionPayloadDto navigatePayload)
+        {
+            model.Payload = new NavigatePayload(navigatePayload.AutomaticApproach);
         }
 
         if (model.ActionType == CommandActionType.RotateRoomObjectOnGrid)
@@ -7814,6 +7830,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.MaterializeObjectCopy => BuildCleanMaterializeObjectCopyPayloadElement(materializeSourceObjectId),
                 CommandActionType.MoveRoomObjectOnGrid => BuildCleanMoveRoomObjectOnGridPayloadElement(movePayload),
                 CommandActionType.PushRoomObjectOnGrid => BuildCleanPushRoomObjectOnGridPayloadElement(pushPayload),
+                CommandActionType.MoveTo => BuildCleanMoveToPayloadElement(ActionPayloadAccessors.GetMoveToPayload(action)),
                 CommandActionType.DropCarriedObject => BuildCleanDropCarriedObjectPayloadElement(ActionPayloadAccessors.GetDropCarriedObjectPayload(action)),
                 CommandActionType.CarryObject => BuildCleanCarryObjectPayloadElement(carryObjectPayload),
                 CommandActionType.MoveRoomObjectByPoints => BuildCleanMoveRoomObjectByPointsPayloadElement(moveByPointsPayload),
@@ -7821,7 +7838,7 @@ public sealed class JsonExportService : IJsonExportService
                 CommandActionType.StackRoomObjectOnAnother => BuildCleanStackRoomObjectOnAnotherPayloadElement(stackPayload),
                 CommandActionType.NavigateDirection => BuildCleanNavigateDirectionPayloadElement(),
                 CommandActionType.NavigateDirectionPreFlightCheck => BuildCleanNavigateDirectionPreFlightCheckPayloadElement(),
-                CommandActionType.NavigateToAdjacent => BuildCleanNavigateToAdjacentPayloadElement(),
+                CommandActionType.NavigateToAdjacent => BuildCleanNavigateToAdjacentPayloadElement(ActionPayloadAccessors.GetNavigatePayload(action)),
                 CommandActionType.OpenObject => BuildCleanOpenObjectPayloadElement(),
                 CommandActionType.PutObjectInContainer => BuildCleanPutObjectInContainerPayloadElement(containerTransfer),
                 CommandActionType.RemoveObjectFromContainer => BuildCleanRemoveObjectFromContainerPayloadElement(containerTransfer.TargetContainerId),
@@ -8545,6 +8562,8 @@ public sealed class JsonExportService : IJsonExportService
         {
             Actor = payload.Actor,
             Item = payload.Item,
+            AutomaticApproach = payload.AutomaticApproach,
+            EnforceRoomPickupReach = payload.EnforceRoomPickupReach,
             CarryAttachment = payload.CarryAttachment is null ? null : new ProjectCarryAttachmentSelectionDto
             {
                 AttachmentPointId = payload.CarryAttachment.AttachmentPointId,
@@ -8565,9 +8584,12 @@ public sealed class JsonExportService : IJsonExportService
         return new ProjectNavigateDirectionActionPayloadDto();
     }
 
-    private static ProjectCommandActionPayloadBaseDto BuildNavigateToAdjacentPayloadElement()
+    private static ProjectCommandActionPayloadBaseDto BuildNavigateToAdjacentPayloadElement(NavigatePayload payload)
     {
-        return new ProjectNavigateToAdjacentActionPayloadDto();
+        return new ProjectNavigateToAdjacentActionPayloadDto
+        {
+            AutomaticApproach = payload.AutomaticApproach
+        };
     }
 
     private static ProjectCommandActionPayloadBaseDto BuildEchoMessagePayloadElement()
@@ -8620,9 +8642,31 @@ public sealed class JsonExportService : IJsonExportService
             DistanceInCells = payload.DistanceInCells,
             DefaultDistanceInCells = payload.DefaultDistanceInCells,
             MovementEffectKey = payload.MovementEffectKey,
-            TravelVisualizationMode = payload.TravelVisualizationMode
+            TravelVisualizationMode = payload.TravelVisualizationMode,
+            AutomaticApproach = payload.AutomaticApproach
         };
     }
+
+    private static ProjectCommandActionPayloadBaseDto BuildMoveToPayloadElement(MoveToPayload payload) =>
+        new ProjectMoveToActionPayloadDto
+        {
+            Actor = payload.Actor,
+            GoalMode = payload.GoalMode,
+            X = payload.X,
+            Y = payload.Y,
+            Target = payload.Target,
+            MaximumHorizontalDistanceCells = payload.MaximumHorizontalDistanceCells,
+            MaximumVerticalDistance = payload.MaximumVerticalDistance,
+            Side = ParseNullableDirection8(payload.Side),
+            Facing = ParseNullableDirection8(payload.Facing),
+            MovementEffectKey = payload.MovementEffectKey,
+            TravelVisualizationMode = payload.TravelVisualizationMode
+        };
+
+    private static Storyboard.Shared.RuntimeContracts.Enums.Direction8? ParseNullableDirection8(string? value) =>
+        Enum.TryParse<Storyboard.Shared.RuntimeContracts.Enums.Direction8>(value, true, out var direction)
+            && Enum.IsDefined(direction)
+            && direction != Storyboard.Shared.RuntimeContracts.Enums.Direction8.Unknown ? direction : null;
 
     private static ProjectCommandActionPayloadBaseDto BuildDropCarriedObjectPayloadElement(DropCarriedObjectPayload payload) =>
         new ProjectDropCarriedObjectActionPayloadDto
@@ -9045,6 +9089,8 @@ public sealed class JsonExportService : IJsonExportService
         {
             Actor = payload.Actor,
             Item = payload.Item,
+            AutomaticApproach = payload.AutomaticApproach,
+            EnforceRoomPickupReach = payload.EnforceRoomPickupReach,
             CarryAttachment = payload.CarryAttachment is null ? null : new RuntimeCarryAttachmentSelectionDto
             {
                 AttachmentPointId = payload.CarryAttachment.AttachmentPointId,
@@ -9065,9 +9111,9 @@ public sealed class JsonExportService : IJsonExportService
         return new RuntimeNavigateDirectionActionPayloadDto();
     }
 
-    private static RuntimeCommandActionPayloadBaseDto BuildCleanNavigateToAdjacentPayloadElement()
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanNavigateToAdjacentPayloadElement(NavigatePayload payload)
     {
-        return new RuntimeNavigateToAdjacentActionPayloadDto();
+        return new RuntimeNavigateToAdjacentActionPayloadDto { AutomaticApproach = payload.AutomaticApproach };
     }
 
     private static RuntimeCommandActionPayloadBaseDto BuildCleanEchoMessagePayloadElement()
@@ -9120,9 +9166,26 @@ public sealed class JsonExportService : IJsonExportService
             DistanceInCells = payload.DistanceInCells,
             DefaultDistanceInCells = payload.DefaultDistanceInCells,
             MovementEffectKey = payload.MovementEffectKey,
-            TravelVisualizationMode = payload.TravelVisualizationMode
+            TravelVisualizationMode = payload.TravelVisualizationMode,
+            AutomaticApproach = payload.AutomaticApproach
         };
     }
+
+    private static RuntimeCommandActionPayloadBaseDto BuildCleanMoveToPayloadElement(MoveToPayload payload) =>
+        new RuntimeMoveToActionPayloadDto
+        {
+            Actor = payload.Actor,
+            GoalMode = payload.GoalMode,
+            X = payload.X,
+            Y = payload.Y,
+            Target = payload.Target,
+            MaximumHorizontalDistanceCells = payload.MaximumHorizontalDistanceCells,
+            MaximumVerticalDistance = payload.MaximumVerticalDistance,
+            Side = ParseNullableDirection8(payload.Side),
+            Facing = ParseNullableDirection8(payload.Facing),
+            MovementEffectKey = payload.MovementEffectKey,
+            TravelVisualizationMode = payload.TravelVisualizationMode
+        };
 
     private static RuntimeCommandActionPayloadBaseDto BuildCleanDropCarriedObjectPayloadElement(DropCarriedObjectPayload payload) =>
         new RuntimeDropCarriedObjectActionPayloadDto

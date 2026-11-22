@@ -15,6 +15,7 @@ public static class CommandActionTypeValues
         CommandActionType.CheckCommandContext,
         CommandActionType.CheckReach,
         CommandActionType.NavigateToAdjacent,
+        CommandActionType.MoveTo,
         CommandActionType.MoveRoomObjectOnGrid,
         CommandActionType.MoveRoomObjectByPoints,
         CommandActionType.RotateRoomObjectOnGrid,

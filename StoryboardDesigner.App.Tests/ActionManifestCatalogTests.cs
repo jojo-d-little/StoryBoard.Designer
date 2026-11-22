@@ -23,6 +23,19 @@ public sealed class ActionManifestCatalogTests
     }
 
     [Fact]
+    public void MoveToCatalog_ProvidesAuthoredResultCodesWhenResolvedEngineManifestHasNotArrived()
+    {
+        var action = ActionManifestCatalog.GetAction(nameof(CommandActionType.MoveTo));
+        var results = ActionManifestCatalog.GetSupportedResultCodes(CommandActionType.MoveTo);
+
+        Assert.Equal(nameof(CommandActionType.MoveTo), action.ActionType);
+        Assert.Contains(ActionManifestCatalog.Actions, definition => definition.ActionType == nameof(CommandActionType.MoveTo));
+        Assert.Contains(results, result => result.Token == "ReachedDestination" && result.Outcome == "Success");
+        Assert.Contains(results, result => result.Token == "NoRoute" && result.Outcome == "Failure");
+        Assert.Contains(results, result => result.Token == "IncompleteMovement" && result.Outcome == "Failure");
+    }
+
+    [Fact]
     public void Load_MissingIndex_ReportsRequiredManifestLocationAndCause()
     {
         var configDirectory = CreateTemporaryConfigDirectory();

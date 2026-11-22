@@ -10,7 +10,8 @@ public sealed record PushRoomObjectOnGridPayload : IActionPayload
         int? distanceInCells = null,
         int defaultDistanceInCells = 1,
         string? movementEffectKey = null,
-        MovementTravelVisualizationMode? travelVisualizationMode = null)
+        MovementTravelVisualizationMode? travelVisualizationMode = null,
+        bool? automaticApproach = null)
     {
         Actor = Normalize(actor);
         Target = Normalize(target);
@@ -20,6 +21,7 @@ public sealed record PushRoomObjectOnGridPayload : IActionPayload
         DefaultDistanceInCells = Math.Max(1, defaultDistanceInCells);
         MovementEffectKey = Normalize(movementEffectKey);
         TravelVisualizationMode = travelVisualizationMode;
+        AutomaticApproach = automaticApproach;
     }
 
     public CommandActionType ActionType => CommandActionType.PushRoomObjectOnGrid;
@@ -31,6 +33,7 @@ public sealed record PushRoomObjectOnGridPayload : IActionPayload
     public int DefaultDistanceInCells { get; init; }
     public string? MovementEffectKey { get; init; }
     public MovementTravelVisualizationMode? TravelVisualizationMode { get; init; }
+    public bool? AutomaticApproach { get; init; }
 
     public IReadOnlyList<string> GetReferenceTokens() =>
         StoryboardDesigner.App.Services.ActionManifestCatalog.GetOutputVariableTokens(ActionType);

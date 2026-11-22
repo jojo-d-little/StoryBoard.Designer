@@ -441,8 +441,11 @@ public partial class RoomActionEditorDialog : Window
         var configuredMovementEffects = _presentationEffectsCatalogService.GetConfiguredMovementEffects();
         MoveMovementEffectKeyComboBox.ItemsSource = configuredMovementEffects;
         MoveMovementEffectKeyComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
+        MoveToMovementEffectComboBox.ItemsSource = configuredMovementEffects;
+        MoveToMovementEffectComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
         MoveTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
         PushTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
+        MoveToTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
         MoveByPointsTargetResolutionIntentComboBox.ItemsSource = MoveByPointsTargetResolutionIntentChoices;
         RotateModeComboBox.ItemsSource = Enum.GetValues<RoomObjectRotationMode>();
         RotateFacingDirectionComboBox.ItemsSource = BuildRotateFacingDirectionChoices();
@@ -858,6 +861,8 @@ public partial class RoomActionEditorDialog : Window
         VariableEditorPanel.Visibility = Visibility.Collapsed;
         PutObjectInContainerEditorPanel.Visibility = Visibility.Collapsed;
         CarryObjectEditorPanel.Visibility = Visibility.Collapsed;
+        MoveToEditorPanel.Visibility = Visibility.Collapsed;
+        NavigateToAdjacentEditorPanel.Visibility = Visibility.Collapsed;
         DropCarriedObjectEditorPanel.Visibility = Visibility.Collapsed;
         MoveRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
         PushRoomObjectOnGridEditorPanel.Visibility = Visibility.Collapsed;
@@ -921,6 +926,14 @@ public partial class RoomActionEditorDialog : Window
             case CommandActionType.CarryObject:
                 LoadCarryObjectEditorInputs();
                 CarryObjectEditorPanel.Visibility = Visibility.Visible;
+                break;
+            case CommandActionType.MoveTo:
+                LoadMoveToEditorInputs();
+                MoveToEditorPanel.Visibility = Visibility.Visible;
+                break;
+            case CommandActionType.NavigateToAdjacent:
+                NavigateAutomaticApproachCheckBox.IsChecked = ActionPayloadAccessors.GetNavigatePayload(_workingCopy).AutomaticApproach;
+                NavigateToAdjacentEditorPanel.Visibility = Visibility.Visible;
                 break;
             case CommandActionType.DropCarriedObject:
                 LoadDropCarriedObjectEditorInputs();
@@ -1004,7 +1017,6 @@ public partial class RoomActionEditorDialog : Window
             case CommandActionType.UnlockObject:
             case CommandActionType.LockObject:
             case CommandActionType.NavigateDirection:
-            case CommandActionType.NavigateToAdjacent:
             case CommandActionType.ManageNarrativePhaseAmbientSounds:
                 break;
             case CommandActionType.NavigateDirectionPreFlightCheck:
@@ -1049,6 +1061,8 @@ public partial class RoomActionEditorDialog : Window
             || VariableEditorPanel.Visibility == Visibility.Visible
             || PutObjectInContainerEditorPanel.Visibility == Visibility.Visible
             || CarryObjectEditorPanel.Visibility == Visibility.Visible
+            || MoveToEditorPanel.Visibility == Visibility.Visible
+            || NavigateToAdjacentEditorPanel.Visibility == Visibility.Visible
             || DropCarriedObjectEditorPanel.Visibility == Visibility.Visible
             || MoveRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
             || PushRoomObjectOnGridEditorPanel.Visibility == Visibility.Visible
@@ -1321,6 +1335,15 @@ public partial class RoomActionEditorDialog : Window
             && !TryApplyCarryObjectInputs())
         {
             return;
+        }
+
+        if (_workingCopy.ActionType == CommandActionType.MoveTo && !TryApplyMoveToEditorInputs())
+        {
+            return;
+        }
+        if (_workingCopy.ActionType == CommandActionType.NavigateToAdjacent)
+        {
+            _workingCopy.Payload = new NavigatePayload(NavigateAutomaticApproachCheckBox.IsChecked);
         }
 
         if ((_workingCopy.ActionType == CommandActionType.PutObjectInContainer
@@ -2202,6 +2225,7 @@ public partial class RoomActionEditorDialog : Window
         PushDefaultDistanceTextBox.Text = payload.DefaultDistanceInCells.ToString(CultureInfo.InvariantCulture);
         PushMovementEffectTextBox.Text = payload.MovementEffectKey ?? string.Empty;
         PushTravelVisualizationModeComboBox.SelectedItem = payload.TravelVisualizationMode;
+        PushAutomaticApproachCheckBox.IsChecked = payload.AutomaticApproach;
     }
 
     private void LoadDropCarriedObjectEditorInputs()
@@ -2220,6 +2244,8 @@ public partial class RoomActionEditorDialog : Window
         CarryItemTextBox.Text = payload.Item ?? string.Empty;
         SetCarryMarkerSelection(CarryAttachmentPointComboBox, payload.CarryAttachment?.AttachmentPointId);
         SetCarryMarkerSelection(CarryAttachmentDirectionComboBox, payload.CarryAttachment?.AttachmentDirectionId);
+        CarryAutomaticApproachCheckBox.IsChecked = payload.AutomaticApproach;
+        CarryEnforceReachCheckBox.IsChecked = payload.EnforceRoomPickupReach;
     }
 
     private bool TryApplyCarryObjectInputs()
@@ -2254,9 +2280,106 @@ public partial class RoomActionEditorDialog : Window
         var selection = pointChoice is null && directionChoice is null
             ? null
             : new CarryAttachmentSelection(pointChoice?.Id, directionChoice?.Id);
-        _workingCopy.Payload = new CarryObjectPayload(actor, item, selection);
+        _workingCopy.Payload = new CarryObjectPayload(actor, item, selection,
+            CarryAutomaticApproachCheckBox.IsChecked, CarryEnforceReachCheckBox.IsChecked);
         return true;
     }
+
+    private void LoadMoveToEditorInputs()
+    {
+        var payload = ActionPayloadAccessors.GetMoveToPayload(_workingCopy);
+        MoveToActorTextBox.Text = payload.Actor ?? string.Empty;
+        MoveToGoalModeComboBox.SelectedIndex = payload.GoalMode switch
+        {
+            "ExactPosition" => 1,
+            "ObjectRelative" => 2,
+            _ => 0
+        };
+        MoveToXTextBox.Text = payload.X?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        MoveToYTextBox.Text = payload.Y?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        MoveToTargetTextBox.Text = payload.Target ?? string.Empty;
+        MoveToHorizontalTextBox.Text = payload.MaximumHorizontalDistanceCells?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        MoveToVerticalTextBox.Text = payload.MaximumVerticalDistance?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        MoveToSideTextBox.Text = payload.Side ?? string.Empty;
+        MoveToFacingTextBox.Text = payload.Facing ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(payload.MovementEffectKey)
+            && _presentationEffectsCatalogService.IsConfiguredMovementEffectKey(payload.MovementEffectKey))
+        {
+            MoveToMovementEffectComboBox.SelectedValue = payload.MovementEffectKey;
+        }
+        else
+        {
+            MoveToMovementEffectComboBox.Text = payload.MovementEffectKey ?? string.Empty;
+        }
+        MoveToTravelVisualizationModeComboBox.SelectedItem = payload.TravelVisualizationMode;
+    }
+
+    private bool TryApplyMoveToEditorInputs()
+    {
+        var actor = NormalizeOptional(MoveToActorTextBox.Text);
+        if (actor is not null && !string.Equals(actor, "CurrentPlayer", StringComparison.OrdinalIgnoreCase) && !Guid.TryParse(actor, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Actor override must be CurrentPlayer or an actor UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            MoveToActorTextBox.Focus(); return false;
+        }
+        var mode = MoveToGoalModeComboBox.SelectedIndex switch { 1 => "ExactPosition", 2 => "ObjectRelative", _ => null };
+        double? x = null, y = null;
+        if (mode == "ExactPosition")
+        {
+            if (!double.TryParse(MoveToXTextBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedX)
+                || !double.IsFinite(parsedX)
+                || !double.TryParse(MoveToYTextBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedY)
+                || !double.IsFinite(parsedY))
+            {
+                System.Windows.MessageBox.Show(this, "Exact Position requires numeric X and Y room-pixel coordinates.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+                MoveToXTextBox.Focus(); return false;
+            }
+            x = parsedX; y = parsedY;
+        }
+        var target = NormalizeOptional(MoveToTargetTextBox.Text);
+        if (target is not null && !string.Equals(target, "ThisObject", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(target, "CurrentPlayer", StringComparison.OrdinalIgnoreCase) && !Guid.TryParse(target, out _))
+        {
+            System.Windows.MessageBox.Show(this, "Target override must be ThisObject, CurrentPlayer or a placed object UUID, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            MoveToTargetTextBox.Focus(); return false;
+        }
+        if (mode != "ObjectRelative") target = null;
+        if (!TryParseOptionalNonNegative(MoveToHorizontalTextBox.Text, out var horizontal)
+            || !TryParseOptionalNonNegative(MoveToVerticalTextBox.Text, out var vertical))
+        {
+            System.Windows.MessageBox.Show(this, "Object-relative distance overrides must be non-negative numbers or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            return false;
+        }
+        if (mode != "ObjectRelative") { horizontal = null; vertical = null; }
+        var side = NormalizeOptional(MoveToSideTextBox.Text);
+        var facing = NormalizeOptional(MoveToFacingTextBox.Text);
+        if (!IsOptionalDirection8(side) || !IsOptionalDirection8(facing))
+        {
+            System.Windows.MessageBox.Show(this, "Side and Facing must be horizontal or diagonal direction tokens, or left blank.", "Action", MessageBoxButton.OK, MessageBoxImage.Information);
+            return false;
+        }
+        if (mode != "ObjectRelative") { side = null; facing = null; }
+        var movementEffectKey = MoveToMovementEffectComboBox.SelectedItem is MovementEffectChoiceItem selectedEffect
+            ? selectedEffect.EffectKey
+            : NormalizeOptional(MoveToMovementEffectComboBox.Text);
+        ActionPayloadAccessors.SetMoveToPayload(_workingCopy, new MoveToPayload(actor, mode, x, y, target,
+            horizontal, vertical, side, facing, movementEffectKey,
+            MoveToTravelVisualizationModeComboBox.SelectedItem is MovementTravelVisualizationMode travelMode ? travelMode : null));
+        return true;
+    }
+
+    private static bool TryParseOptionalNonNegative(string? text, out double? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) || !double.IsFinite(parsed) || parsed < 0) return false;
+        value = parsed; return true;
+    }
+
+    private static bool IsOptionalDirection8(string? value) => string.IsNullOrWhiteSpace(value)
+        || Enum.TryParse<Storyboard.Shared.RuntimeContracts.Enums.Direction8>(value, true, out var direction)
+            && Enum.IsDefined(direction)
+            && direction != Storyboard.Shared.RuntimeContracts.Enums.Direction8.Unknown;
 
     private static void SetCarryMarkerSelection(System.Windows.Controls.ComboBox comboBox, Guid? markerId)
     {
@@ -2394,7 +2517,8 @@ public partial class RoomActionEditorDialog : Window
             NormalizeOptional(PushMovementEffectTextBox.Text),
             PushTravelVisualizationModeComboBox.SelectedItem is MovementTravelVisualizationMode selectedTravelMode
                 ? selectedTravelMode
-                : null);
+                : null,
+            PushAutomaticApproachCheckBox.IsChecked);
         return true;
     }
 

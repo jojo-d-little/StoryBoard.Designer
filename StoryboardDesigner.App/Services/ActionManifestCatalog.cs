@@ -6,6 +6,20 @@ namespace StoryboardDesigner.App.Services;
 /// <summary>Shared Designer view of the required indexed action manifest.</summary>
 internal static class ActionManifestCatalog
 {
+    private static readonly IReadOnlyList<ActionManifestResultCode> MoveToResultCodes =
+    [
+        new("ReachedDestination", "Success", "Reached Destination"),
+        new("NoRoute", "Failure", "No Route"),
+        new("IncompleteMovement", "Failure", "Incomplete Movement"),
+        new("InvalidActor", "Failure", "Invalid Actor"),
+        new("InvalidGoal", "Failure", "Invalid Goal"),
+        new("InvalidConfiguration", "Failure", "Invalid Configuration")
+    ];
+    private static readonly ActionManifestDefinition MoveToDefinition = new(
+        nameof(CommandActionType.MoveTo),
+        Array.Empty<ActionManifestPayloadArgument>(),
+        Array.Empty<ActionManifestOutputVariable>(),
+        MoveToResultCodes);
     private static readonly Lazy<ActionManifest> Manifest = new(
         () => Load(Path.Combine(AppContext.BaseDirectory, "Config")),
         LazyThreadSafetyMode.ExecutionAndPublication);
@@ -25,12 +39,27 @@ internal static class ActionManifestCatalog
         }
     }
 
-    internal static IReadOnlyList<ActionManifestDefinition> Actions => Manifest.Value.Actions.Values.ToList();
+    internal static IReadOnlyList<ActionManifestDefinition> Actions
+    {
+        get
+        {
+            var actions = Manifest.Value.Actions.Values.ToList();
+            if (actions.All(action => !string.Equals(action.ActionType, nameof(CommandActionType.MoveTo), StringComparison.OrdinalIgnoreCase)))
+            {
+                actions.Add(MoveToDefinition);
+            }
+            return actions;
+        }
+    }
 
     internal static ActionManifestDefinition GetAction(string actionType)
     {
         if (!Manifest.Value.Actions.TryGetValue(actionType, out var definition))
         {
+            if (string.Equals(actionType, nameof(CommandActionType.MoveTo), StringComparison.OrdinalIgnoreCase))
+            {
+                return MoveToDefinition;
+            }
             throw new InvalidOperationException($"Action manifest has no definition for action type '{actionType}'.");
         }
 
@@ -117,6 +146,8 @@ internal static class ActionManifestCatalog
     internal static IReadOnlyList<ActionManifestResultCode> GetSupportedResultCodes(object actionType)
     {
         var actionTypeName = actionType.ToString() ?? string.Empty;
+        if (string.Equals(actionTypeName, nameof(CommandActionType.MoveTo), StringComparison.OrdinalIgnoreCase))
+            return Manifest.Value.Actions.TryGetValue(actionTypeName, out var moveToDefinition) ? moveToDefinition.ResultCodes : MoveToResultCodes;
         return Manifest.Value.Actions.TryGetValue(actionTypeName, out var definition)
             ? definition.ResultCodes
             : Array.Empty<ActionManifestResultCode>();
