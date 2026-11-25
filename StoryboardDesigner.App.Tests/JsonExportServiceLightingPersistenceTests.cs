@@ -21,7 +21,12 @@ public sealed class JsonExportServiceLightingPersistenceTests
             {
                 Name = name,
                 PointLight = new PointLight { OffsetXPx = 17, OffsetYPx = 23, RadiusPx = 210, Color = "#FFA060" },
-                LightOcclusion = new LightOcclusion { Strength = 0.4 },
+                LightOcclusion = new LightOcclusion
+                {
+                    Strength = 0.4,
+                    ShadowStartDistancePx = 24,
+                    ShadowStartSoftness = 0
+                },
                 IsPointLightEnabledDefaultValue = false
             };
 
@@ -53,6 +58,8 @@ public sealed class JsonExportServiceLightingPersistenceTests
                 Assert.Equal(210, persisted.PointLight.RadiusPx);
                 Assert.Equal("#FFA060", persisted.PointLight.Color);
                 Assert.Equal(0.4, persisted.LightOcclusion!.Strength);
+                Assert.Equal(24, persisted.LightOcclusion.ShadowStartDistancePx);
+                Assert.Equal(0, persisted.LightOcclusion.ShadowStartSoftness);
                 Assert.False(persisted.IsPointLightEnabledDefaultValue);
             }
         }
@@ -100,7 +107,12 @@ public sealed class JsonExportServiceLightingPersistenceTests
                     FlickerStyle = "Candle",
                     SwayStyle = "breeze"
                 },
-                LightOcclusion = new LightOcclusion { Strength = 0.65 },
+                LightOcclusion = new LightOcclusion
+                {
+                    Strength = 0.65,
+                    ShadowStartDistancePx = 100,
+                    ShadowStartSoftness = 0.65
+                },
                 IsPointLightEnabledDefaultValue = false
             };
             var zeroOcclusionObject = new GameObject
@@ -249,6 +261,8 @@ public sealed class JsonExportServiceLightingPersistenceTests
             Assert.True(loadedObject.PointLight.UseInstancePhaseShifting);
             Assert.Equal(24.25, loadedObject.PointLight.OffsetYPx);
             Assert.Equal(0.65, loadedObject.LightOcclusion!.Strength);
+            Assert.Equal(100, loadedObject.LightOcclusion.ShadowStartDistancePx);
+            Assert.Equal(0.65, loadedObject.LightOcclusion.ShadowStartSoftness);
             Assert.False(loadedObject.IsPointLightEnabledDefaultValue);
             var loadedZeroOcclusionObject = loaded.Planets.Single().Countries.Single().Areas.Single().Rooms.Single()
                 .GameObjects.Single(gameObject => gameObject.ObjectId == zeroOcclusionObject.ObjectId);

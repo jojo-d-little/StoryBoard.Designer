@@ -164,7 +164,9 @@ internal static class LightingContractMapper
             ? null
             : new ProjectLightOcclusionDto
             {
-                Strength = source.Strength
+                Strength = source.Strength,
+                ShadowStartDistancePx = source.ShadowStartDistancePx ?? 0,
+                ShadowStartSoftness = source.ShadowStartSoftness ?? 0
             };
     }
 
@@ -174,7 +176,9 @@ internal static class LightingContractMapper
             ? null
             : new LightOcclusion
             {
-                Strength = source.Strength
+                Strength = source.Strength,
+                ShadowStartDistancePx = source.ShadowStartDistancePx ?? 0,
+                ShadowStartSoftness = source.ShadowStartSoftness ?? 0
             };
     }
 
@@ -260,7 +264,9 @@ internal static class LightingContractMapper
             ? null
             : new RuntimeLightOcclusionDto
             {
-                Strength = source.Strength
+                Strength = source.Strength,
+                ShadowStartDistancePx = source.ShadowStartDistancePx ?? 0,
+                ShadowStartSoftness = source.ShadowStartSoftness ?? 0
             };
     }
 }

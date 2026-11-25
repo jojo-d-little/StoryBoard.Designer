@@ -66,6 +66,8 @@ public partial class ObjectLightingDialog : Window
             ? !hasExplicitlyDisabledOcclusion
             : useDefaultOcclusion;
         SetNumericValue("OcclusionStrength", lightOcclusion?.Strength ?? (useDefaultOcclusion ? 1d : null));
+        SetNumericValue("ShadowStartDistance", lightOcclusion?.ShadowStartDistancePx ?? 0);
+        SetNumericValue("ShadowStartSoftness", lightOcclusion?.ShadowStartSoftness ?? 0);
         UpdateEditorEnabledState();
     }
 
@@ -218,7 +220,7 @@ public partial class ObjectLightingDialog : Window
         }
 
         var current = ParseOptionalDouble(GetTextBox(key).Text) ?? 0;
-        var step = key is "OffsetX" or "OffsetY"
+        var step = key is "OffsetX" or "OffsetY" or "ShadowStartDistance"
             ? 1d
             : GetSlider(key).SmallChange;
         SetNumericValue(key, current + direction * step);
@@ -339,11 +341,25 @@ public partial class ObjectLightingDialog : Window
     {
         occlusion = null;
         error = string.Empty;
+        if (!TryReadOptionalRange("ShadowStartDistance", "Shadow start distance", 0, 200, out var shadowStartDistance, out error)
+            || !TryReadOptionalRange("ShadowStartSoftness", "Shadow onset softness", 0, 1, out var shadowStartSoftness, out error))
+        {
+            return false;
+        }
+
+        var distance = shadowStartDistance ?? 0;
+        var softness = shadowStartSoftness ?? 0;
+
         if (LightOcclusionEnabledCheckBox.IsChecked != true)
         {
-            if (_occlusionEligibleForDefault)
+            if (_occlusionEligibleForDefault || distance != 0 || softness != 0)
             {
-                occlusion = new LightOcclusion { Strength = 0 };
+                occlusion = new LightOcclusion
+                {
+                    Strength = 0,
+                    ShadowStartDistancePx = distance,
+                    ShadowStartSoftness = softness
+                };
             }
             return true;
         }
@@ -353,7 +369,12 @@ public partial class ObjectLightingDialog : Window
             return false;
         }
 
-        occlusion = new LightOcclusion { Strength = strength ?? 1d };
+        occlusion = new LightOcclusion
+        {
+            Strength = strength ?? 1d,
+            ShadowStartDistancePx = distance,
+            ShadowStartSoftness = softness
+        };
         return true;
     }
 
@@ -476,6 +497,8 @@ public partial class ObjectLightingDialog : Window
         "FlickerAmount" => PointLightFlickerAmountTextBox,
         "FlickerHz" => PointLightFlickerHzTextBox,
         "OcclusionStrength" => LightOcclusionStrengthTextBox,
+        "ShadowStartDistance" => ShadowStartDistanceTextBox,
+        "ShadowStartSoftness" => ShadowStartSoftnessTextBox,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown object-lighting numeric field.")
     };
 
@@ -494,6 +517,8 @@ public partial class ObjectLightingDialog : Window
         "FlickerAmount" => PointLightFlickerAmountSlider,
         "FlickerHz" => PointLightFlickerHzSlider,
         "OcclusionStrength" => LightOcclusionStrengthSlider,
+        "ShadowStartDistance" => ShadowStartDistanceSlider,
+        "ShadowStartSoftness" => ShadowStartSoftnessSlider,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, "Unknown object-lighting numeric field.")
     };
 
@@ -507,7 +532,7 @@ public partial class ObjectLightingDialog : Window
     {
         var precision = key switch
         {
-            "OffsetX" or "OffsetY" or "Radius" or "Direction" or "ConeAngle" or "SwayAmount" or "SwayDirection" => 0,
+            "OffsetX" or "OffsetY" or "Radius" or "Direction" or "ConeAngle" or "SwayAmount" or "SwayDirection" or "ShadowStartDistance" => 0,
             "Height" => 1,
             _ => 2
         };

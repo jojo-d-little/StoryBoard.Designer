@@ -10407,7 +10407,9 @@ public sealed partial class MainWindowViewModel
     {
         return left is null || right is null
             ? left is null && right is null
-            : AreNearlyEqualNullable(left.Strength, right.Strength);
+            : AreNearlyEqualNullable(left.Strength, right.Strength)
+              && AreNearlyEqualNullable(left.ShadowStartDistancePx, right.ShadowStartDistancePx)
+              && AreNearlyEqualNullable(left.ShadowStartSoftness, right.ShadowStartSoftness);
     }
 
     private static bool AreEquivalentMovementRestrictions(ObjectMovementRestrictions? left, ObjectMovementRestrictions? right)

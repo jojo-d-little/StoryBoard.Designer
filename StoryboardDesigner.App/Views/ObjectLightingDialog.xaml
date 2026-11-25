@@ -172,7 +172,7 @@
 
                 <GroupBox Header="Light Occlusion / Cast a Shadow" Margin="0,12,0,0" Padding="10">
                     <Grid>
-                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="180" /><ColumnDefinition Width="84" /><ColumnDefinition Width="*" /><ColumnDefinition Width="34" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Grid.ColumnSpan="5" Orientation="Horizontal" Margin="0,0,0,10">
                             <CheckBox x:Name="LightOcclusionEnabledCheckBox" VerticalAlignment="Center" Content="Object casts a shadow" Checked="LightOcclusionEnabledCheckBox_OnChanged" Unchecked="LightOcclusionEnabledCheckBox_OnChanged" ToolTip="Enabled by default for solid objects with a footprint and positive height. Uncheck to explicitly disable this object's shadow." />
@@ -182,6 +182,16 @@
                         <Slider x:Name="LightOcclusionStrengthSlider" Grid.Row="1" Grid.Column="2" Margin="0,0,8,0" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Tag="OcclusionStrength" ValueChanged="NumericSlider_OnValueChanged" />
                         <RepeatButton Grid.Row="1" Grid.Column="3" Margin="0,0,4,0" Content="−" Tag="OcclusionStrength" Click="NumericDecrement_OnClick" />
                         <RepeatButton Grid.Row="1" Grid.Column="4" Content="+" Tag="OcclusionStrength" Click="NumericIncrement_OnClick" />
+                        <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Shadow start distance" ToolTip="Room pixels from the shadow origin before the shadow begins. Range 0 to 200." />
+                        <TextBox x:Name="ShadowStartDistanceTextBox" Grid.Row="2" Grid.Column="1" Margin="0,8,8,0" Tag="ShadowStartDistance" LostFocus="NumericTextBox_OnLostFocus" PreviewKeyDown="NumericTextBox_OnPreviewKeyDown" />
+                        <Slider x:Name="ShadowStartDistanceSlider" Grid.Row="2" Grid.Column="2" Margin="0,8,8,0" Minimum="0" Maximum="200" SmallChange="1" LargeChange="10" Tag="ShadowStartDistance" ValueChanged="NumericSlider_OnValueChanged" />
+                        <RepeatButton Grid.Row="2" Grid.Column="3" Margin="0,8,4,0" Content="−" Tag="ShadowStartDistance" Click="NumericDecrement_OnClick" />
+                        <RepeatButton Grid.Row="2" Grid.Column="4" Margin="0,8,0,0" Content="+" Tag="ShadowStartDistance" Click="NumericIncrement_OnClick" />
+                        <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Shadow onset softness" ToolTip="Normalized onset transition from 0 (hard) to 1 (gradual)." />
+                        <TextBox x:Name="ShadowStartSoftnessTextBox" Grid.Row="3" Grid.Column="1" Margin="0,8,8,0" Tag="ShadowStartSoftness" LostFocus="NumericTextBox_OnLostFocus" PreviewKeyDown="NumericTextBox_OnPreviewKeyDown" />
+                        <Slider x:Name="ShadowStartSoftnessSlider" Grid.Row="3" Grid.Column="2" Margin="0,8,8,0" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Tag="ShadowStartSoftness" ValueChanged="NumericSlider_OnValueChanged" />
+                        <RepeatButton Grid.Row="3" Grid.Column="3" Margin="0,8,4,0" Content="−" Tag="ShadowStartSoftness" Click="NumericDecrement_OnClick" />
+                        <RepeatButton Grid.Row="3" Grid.Column="4" Margin="0,8,0,0" Content="+" Tag="ShadowStartSoftness" Click="NumericIncrement_OnClick" />
                     </Grid>
                 </GroupBox>
             </StackPanel>

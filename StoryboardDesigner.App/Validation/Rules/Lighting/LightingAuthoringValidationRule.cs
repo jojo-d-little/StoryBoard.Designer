@@ -194,6 +194,16 @@ public sealed class LightingAuthoringValidationRule : IValidationRule
             yield return issue;
         }
 
+        foreach (var issue in ValidateRange(gameObject.LightOcclusion.ShadowStartDistancePx, path, "shadowStartDistancePx", 0, 200, "0..200"))
+        {
+            yield return issue;
+        }
+
+        foreach (var issue in ValidateRange(gameObject.LightOcclusion.ShadowStartSoftness, path, "shadowStartSoftness", 0, 1, "0..1"))
+        {
+            yield return issue;
+        }
+
         if (gameObject.SpatialType != RuntimeObjectSpatialTypes.SolidObject
             || gameObject.ObjectHeightUnits <= 0
             || gameObject.FootprintWidthCells <= 0

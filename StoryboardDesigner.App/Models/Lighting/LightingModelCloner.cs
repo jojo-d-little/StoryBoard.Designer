@@ -84,7 +84,9 @@ internal static class LightingModelCloner
             ? null
             : new LightOcclusion
             {
-                Strength = source.Strength
+                Strength = source.Strength,
+                ShadowStartDistancePx = source.ShadowStartDistancePx,
+                ShadowStartSoftness = source.ShadowStartSoftness
             };
     }
 }
