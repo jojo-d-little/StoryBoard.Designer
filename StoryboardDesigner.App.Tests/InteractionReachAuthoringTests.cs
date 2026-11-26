@@ -97,6 +97,107 @@ public sealed class InteractionReachAuthoringTests(ITestOutputHelper output)
         finally { Directory.Delete(folder, recursive: true); }
     });
 
+    [Fact]
+    public void StackAndPut_RealEditorsTreatUnsetAsDefaultOffAndPreserveIndependentOptionsThroughCloneSaveReopenAndCleanExport() => OnSta(() =>
+    {
+        var room = new Room { Name = "Stack and put options" };
+        var project = Project(room);
+        ScopeHierarchy.AttachParents(project);
+        var settings = new (CommandActionType Type, bool? Approach, bool? Reach)[]
+        {
+            (CommandActionType.StackRoomObjectOnAnother, null, null),
+            (CommandActionType.StackRoomObjectOnAnother, false, false),
+            (CommandActionType.StackRoomObjectOnAnother, false, true),
+            (CommandActionType.StackRoomObjectOnAnother, true, false),
+            (CommandActionType.StackRoomObjectOnAnother, true, true),
+            (CommandActionType.PutObjectInContainer, null, null),
+            (CommandActionType.PutObjectInContainer, false, false),
+            (CommandActionType.PutObjectInContainer, false, true),
+            (CommandActionType.PutObjectInContainer, true, false),
+            (CommandActionType.PutObjectInContainer, true, true)
+        };
+
+        for (var index = 0; index < settings.Length; index++)
+        {
+            var (type, approach, reach) = settings[index];
+            var action = new CommandAction
+            {
+                Id = Guid.Parse($"00000000-0000-0000-0000-{index + 1:000000000000}"),
+                Name = $"{type} {approach}/{reach}",
+                ActionType = type,
+                NoVerbLinkage = true
+            };
+            var dialog = ActionDialog(project, room, action);
+            Show(dialog, () =>
+            {
+                var approachBoxName = type == CommandActionType.StackRoomObjectOnAnother
+                    ? "StackAutomaticApproachCheckBox"
+                    : "PutAutomaticApproachCheckBox";
+                var reachBoxName = type == CommandActionType.StackRoomObjectOnAnother
+                    ? "StackEnforceReachCheckBox"
+                    : "PutEnforceReachCheckBox";
+                if (approach.HasValue) ((CheckBox)dialog.FindName(approachBoxName)).IsChecked = approach;
+                if (reach.HasValue) ((CheckBox)dialog.FindName(reachBoxName)).IsChecked = reach;
+                Click(dialog, "Save");
+            });
+
+            var clone = new CommandAction { Id = action.Id, ActionType = type };
+            clone.Payload = action.CreatePayloadSnapshot();
+            Assert.Equal(Payload(type, Authored(approach), Authored(reach)), clone.Payload);
+            room.AvailableActions.Add(action);
+        }
+
+        var folder = Path.Combine(Path.GetTempPath(), "StoryboardDesigner.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, "StackPutOptions.sbe.json");
+            var exporter = new JsonExportService();
+            exporter.SaveProjectModel(path, project);
+            var reopened = Assert.IsType<ProjectModel>(exporter.TryLoadProjectModel(path));
+            var reopenedActions = reopened.Planets.Single().Countries.Single().Areas.Single().Rooms.Single().AvailableActions;
+            foreach (var action in room.AvailableActions)
+            {
+                Assert.Equal(action.Id, reopenedActions.Single(a => a.Name == action.Name).Id);
+                Assert.Equal(action.Payload, reopenedActions.Single(a => a.Name == action.Name).Payload);
+            }
+
+            var runtimeProjectPath = exporter.ExportCleanProjectV1(path, reopened);
+            var runtimePath = Path.Combine(folder, "GameRuntimeJson", "Room", room.Id.ToString("D").ToUpperInvariant() + ".runtime.json");
+            using var runtime = JsonDocument.Parse(File.ReadAllText(runtimePath));
+            for (var index = 0; index < settings.Length; index++)
+            {
+                var (type, approach, reach) = settings[index];
+                var authoredApproach = Authored(approach);
+                var authoredReach = Authored(reach);
+                var actionId = Guid.Parse($"00000000-0000-0000-0000-{index + 1:000000000000}");
+                var payload = runtime.RootElement.GetProperty("availableGameActions").EnumerateArray()
+                    .Single(item => item.GetProperty("id").GetGuid() == actionId)
+                    .GetProperty("payload");
+                Assert.Equal(authoredApproach.HasValue, payload.TryGetProperty("automaticApproach", out var approachElement));
+                if (authoredApproach.HasValue) Assert.Equal(authoredApproach.Value, approachElement.GetBoolean());
+                Assert.Equal(authoredReach.HasValue, payload.TryGetProperty("enforceReach", out var reachElement));
+                if (authoredReach.HasValue) Assert.Equal(authoredReach.Value, reachElement.GetBoolean());
+                Assert.False(payload.TryGetProperty("generatedPrerequisites", out _));
+                Assert.False(payload.TryGetProperty("resolvedCommand", out _));
+                Assert.False(payload.TryGetProperty("coordinatorProgress", out _));
+            }
+
+            output.WriteLine($"Real Stack/Put editor, clone, save/reopen and clean runtime export: {runtimeProjectPath}");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    });
+
+    private static IActionPayload Payload(CommandActionType type, bool? approach, bool? reach) => type switch
+    {
+        CommandActionType.StackRoomObjectOnAnother => new StackRoomObjectOnAnotherPayload(
+            MovementPresentationEffectKeys.DefaultMedium, approach, reach),
+        CommandActionType.PutObjectInContainer => new ContainerTransferPayload(string.Empty, approach, reach),
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+
+    private static bool? Authored(bool? value) => value == true ? true : null;
+
     private static IEnumerable<RuntimeScopeNodeDescriptor> EnumerateScopes(IEnumerable<RuntimeScopeNodeDescriptor> roots)
     {
         foreach (var root in roots)

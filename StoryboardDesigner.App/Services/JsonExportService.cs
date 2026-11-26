@@ -3233,7 +3233,10 @@ public sealed class JsonExportService : IJsonExportService
         if (actionType == CommandActionType.PutObjectInContainer
             && action.Payload is ProjectPutObjectInContainerActionPayloadDto putPayload)
         {
-            model.Payload = new ContainerTransferPayload(putPayload.TargetContainerId ?? string.Empty);
+            model.Payload = new ContainerTransferPayload(
+                putPayload.TargetContainerId ?? string.Empty,
+                putPayload.AutomaticApproach,
+                putPayload.EnforceReach);
         }
         if (actionType is CommandActionType.OpenObject or CommandActionType.CloseObject or CommandActionType.UnlockObject or CommandActionType.LockObject)
         {
@@ -3400,7 +3403,9 @@ public sealed class JsonExportService : IJsonExportService
 
             ActionPayloadAccessors.SetStackRoomObjectOnAnother(
                 model,
-                stackHint);
+                stackHint,
+                TryGetStackAutomaticApproachFromPayload(action.Payload),
+                TryGetStackEnforceReachFromPayload(action.Payload));
         }
 
         if (model.ActionType == CommandActionType.SetActiveRoomObject)
@@ -8564,7 +8569,9 @@ public sealed class JsonExportService : IJsonExportService
     {
         return new ProjectPutObjectInContainerActionPayloadDto
         {
-            TargetContainerId = payload.TargetContainerId ?? string.Empty
+            TargetContainerId = payload.TargetContainerId ?? string.Empty,
+            AutomaticApproach = payload.AutomaticApproach,
+            EnforceReach = payload.EnforceReach
         };
     }
 
@@ -8716,7 +8723,9 @@ public sealed class JsonExportService : IJsonExportService
     {
         return new ProjectStackRoomObjectOnAnotherActionPayloadDto
         {
-            MovementEffectKey = stackPayload.MovementEffectKey
+            MovementEffectKey = stackPayload.MovementEffectKey,
+            AutomaticApproach = stackPayload.AutomaticApproach,
+            EnforceReach = stackPayload.EnforceReach
         };
     }
 
@@ -9091,7 +9100,9 @@ public sealed class JsonExportService : IJsonExportService
     {
         return new RuntimePutObjectInContainerActionPayloadDto
         {
-            TargetContainerId = payload.TargetContainerId ?? string.Empty
+            TargetContainerId = payload.TargetContainerId ?? string.Empty,
+            AutomaticApproach = payload.AutomaticApproach,
+            EnforceReach = payload.EnforceReach
         };
     }
 
@@ -9235,7 +9246,9 @@ public sealed class JsonExportService : IJsonExportService
     {
         return new RuntimeStackRoomObjectOnAnotherActionPayloadDto
         {
-            MovementEffectKey = stackPayload.MovementEffectKey
+            MovementEffectKey = stackPayload.MovementEffectKey,
+            AutomaticApproach = stackPayload.AutomaticApproach,
+            EnforceReach = stackPayload.EnforceReach
         };
     }
 
@@ -9487,6 +9500,16 @@ public sealed class JsonExportService : IJsonExportService
 
         return NormalizeMovementEffectKey(stackPayload.MovementEffectKey);
     }
+
+    private static bool? TryGetStackAutomaticApproachFromPayload(ProjectCommandActionPayloadBaseDto? payload) =>
+        payload is ProjectStackRoomObjectOnAnotherActionPayloadDto stackPayload
+            ? stackPayload.AutomaticApproach
+            : null;
+
+    private static bool? TryGetStackEnforceReachFromPayload(ProjectCommandActionPayloadBaseDto? payload) =>
+        payload is ProjectStackRoomObjectOnAnotherActionPayloadDto stackPayload
+            ? stackPayload.EnforceReach
+            : null;
 
     private static string? NormalizeMovementEffectKey(string? value)
     {

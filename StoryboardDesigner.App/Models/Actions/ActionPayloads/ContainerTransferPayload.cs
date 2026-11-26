@@ -1,7 +1,9 @@
 namespace StoryboardDesigner.App.Models;
 
 public sealed record ContainerTransferPayload(
-    string TargetContainerId) : IActionPayload
+    string TargetContainerId,
+    bool? AutomaticApproach = null,
+    bool? EnforceReach = null) : IActionPayload
 {
     public CommandActionType ActionType => CommandActionType.PutObjectInContainer;
 

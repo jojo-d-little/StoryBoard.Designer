@@ -291,7 +291,7 @@ public static class ActionPayloadAccessors
     {
         if (action.Payload is ContainerTransferPayload payload)
         {
-            return new ContainerTransferPayload(payload.TargetContainerId);
+            return new ContainerTransferPayload(payload.TargetContainerId, payload.AutomaticApproach, payload.EnforceReach);
         }
 
         return new ContainerTransferPayload(action.TargetContainerId ?? string.Empty);
@@ -519,14 +519,19 @@ public static class ActionPayloadAccessors
 
     public static void SetStackRoomObjectOnAnother(
         CommandAction action,
-        string movementEffectKey)
+        string movementEffectKey,
+        bool? automaticApproach = null,
+        bool? enforceReach = null)
     {
         if (action.ActionType != CommandActionType.StackRoomObjectOnAnother)
         {
             return;
         }
 
-        action.Payload = new StackRoomObjectOnAnotherPayload(movementEffectKey);
+        action.Payload = new StackRoomObjectOnAnotherPayload(
+            movementEffectKey,
+            automaticApproach,
+            enforceReach);
     }
 
     public static void SetSetActiveRoomObject(

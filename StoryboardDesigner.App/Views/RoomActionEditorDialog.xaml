@@ -620,8 +620,17 @@
                 </Grid>
 
                 <Grid x:Name="PutObjectInContainerEditorPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <TextBlock Foreground="#4B5563" TextWrapping="Wrap"
                                Text="Container target is resolved from the command secondary object (for example: put key in knapsack)." />
+                    <CheckBox x:Name="PutAutomaticApproachCheckBox" Grid.Row="1" Margin="0,8,0,4"
+                              Content="Automatic approach (off by default)" />
+                    <CheckBox x:Name="PutEnforceReachCheckBox" Grid.Row="2" Margin="0,4,0,0"
+                              Content="Enforce reach (off by default)" />
                 </Grid>
 
                 <Grid x:Name="InteractionActionEditorPanel" Visibility="Collapsed">
@@ -986,6 +995,8 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="140" />
@@ -1007,6 +1018,10 @@
                               Margin="0,0,0,10"
                               ItemTemplate="{StaticResource MovementEffectChoiceTemplate}"
                               SelectedValue="{Binding StackMovementEffectKey, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <CheckBox x:Name="StackAutomaticApproachCheckBox" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8"
+                              Content="Automatic approach (off by default)" />
+                    <CheckBox x:Name="StackEnforceReachCheckBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,0"
+                              Content="Enforce reach (off by default)" />
                 </Grid>
 
                 <Grid x:Name="SetActiveRoomObjectEditorPanel" Visibility="Collapsed">

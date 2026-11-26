@@ -260,7 +260,7 @@ internal static class CommandActionPayloadCoordinator
                     PropertyName = triggerParticleEffect.QuantityMultiplierBinding.PropertyName,
                     AnchorKey = triggerParticleEffect.QuantityMultiplierBinding.AnchorKey
                 }),
-            ContainerTransferPayload transfer => new ContainerTransferPayload(transfer.TargetContainerId),
+            ContainerTransferPayload transfer => new ContainerTransferPayload(transfer.TargetContainerId, transfer.AutomaticApproach, transfer.EnforceReach),
             CarryObjectPayload carry => new CarryObjectPayload(carry.Actor, carry.Item, carry.CarryAttachment is null ? null : carry.CarryAttachment with { }, carry.AutomaticApproach, carry.EnforceRoomPickupReach),
             DropCarriedObjectPayload drop => drop with { },
             MoveRoomObjectOnGridPayload move => new MoveRoomObjectOnGridPayload(
@@ -288,7 +288,9 @@ internal static class CommandActionPayloadCoordinator
                 rotate.MovementEffectKey,
                 rotate.TargetObjectId),
             StackRoomObjectOnAnotherPayload stack => new StackRoomObjectOnAnotherPayload(
-                stack.MovementEffectKey),
+                stack.MovementEffectKey,
+                stack.AutomaticApproach,
+                stack.EnforceReach),
             AddObjectPresentationCuePayload addCue => new AddObjectPresentationCuePayload(addCue.ObjectId, addCue.EffectKey, CloneObjectSetReference(addCue.ObjectSetReference), addCue.Lifetime),
             RemoveObjectPresentationCuePayload removeCue => new RemoveObjectPresentationCuePayload(removeCue.ObjectId, removeCue.EffectKey, CloneObjectSetReference(removeCue.ObjectSetReference)),
             CaptureObjectsOnObjectFootprintPayload capture => new CaptureObjectsOnObjectFootprintPayload(

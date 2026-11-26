@@ -403,7 +403,9 @@ public partial class RoomActionEditorDialog : Window
             sourceRotatePayload.TargetObjectId);
         ActionPayloadAccessors.SetStackRoomObjectOnAnother(
             _workingCopy,
-            sourceStackPayload.MovementEffectKey);
+            sourceStackPayload.MovementEffectKey,
+            sourceStackPayload.AutomaticApproach,
+            sourceStackPayload.EnforceReach);
         ActionPayloadAccessors.SetSetActiveRoomObject(
             _workingCopy,
             sourceSetActivePayload.SelectionCueEffectKey);
@@ -921,7 +923,16 @@ public partial class RoomActionEditorDialog : Window
                 RefreshTriggerParticleEffectQuantitySettings();
                 break;
             case CommandActionType.PutObjectInContainer:
+                var putPayload = ActionPayloadAccessors.GetContainerTransfer(_workingCopy);
+                PutAutomaticApproachCheckBox.IsChecked = putPayload.AutomaticApproach.GetValueOrDefault();
+                PutEnforceReachCheckBox.IsChecked = putPayload.EnforceReach.GetValueOrDefault();
+                PutAutomaticApproachCheckBox.Visibility = Visibility.Visible;
+                PutEnforceReachCheckBox.Visibility = Visibility.Visible;
+                PutObjectInContainerEditorPanel.Visibility = Visibility.Visible;
+                break;
             case CommandActionType.RemoveObjectFromContainer:
+                PutAutomaticApproachCheckBox.Visibility = Visibility.Collapsed;
+                PutEnforceReachCheckBox.Visibility = Visibility.Collapsed;
                 PutObjectInContainerEditorPanel.Visibility = Visibility.Visible;
                 break;
             case CommandActionType.CarryObject:
@@ -956,6 +967,9 @@ public partial class RoomActionEditorDialog : Window
                 RefreshRotateInputState();
                 break;
             case CommandActionType.StackRoomObjectOnAnother:
+                var stackPayload = ActionPayloadAccessors.GetStackRoomObjectOnAnotherPayload(_workingCopy);
+                StackAutomaticApproachCheckBox.IsChecked = stackPayload.AutomaticApproach.GetValueOrDefault();
+                StackEnforceReachCheckBox.IsChecked = stackPayload.EnforceReach.GetValueOrDefault();
                 StackRoomObjectOnAnotherEditorPanel.Visibility = Visibility.Visible;
                 break;
             case CommandActionType.SetActiveRoomObject:
@@ -1359,6 +1373,15 @@ public partial class RoomActionEditorDialog : Window
                 InteractionAutomaticApproachCheckBox.IsChecked,
                 InteractionEnforceReachCheckBox.IsChecked);
         }
+        if (_workingCopy.ActionType == CommandActionType.PutObjectInContainer)
+        {
+            var payload = ActionPayloadAccessors.GetContainerTransfer(_workingCopy);
+            _workingCopy.Payload = payload with
+            {
+                AutomaticApproach = PutAutomaticApproachCheckBox.IsChecked == true ? true : null,
+                EnforceReach = PutEnforceReachCheckBox.IsChecked == true ? true : null
+            };
+        }
 
         if ((_workingCopy.ActionType == CommandActionType.PutObjectInContainer
             || _workingCopy.ActionType == CommandActionType.RemoveObjectFromContainer)
@@ -1576,7 +1599,9 @@ public partial class RoomActionEditorDialog : Window
             _workingCopy.RotateTargetObjectId);
         ActionPayloadAccessors.SetStackRoomObjectOnAnother(
             _sourceAction,
-            _workingCopy.StackMovementEffectKey);
+            _workingCopy.StackMovementEffectKey,
+            ActionPayloadAccessors.GetStackRoomObjectOnAnotherPayload(_workingCopy).AutomaticApproach,
+            ActionPayloadAccessors.GetStackRoomObjectOnAnotherPayload(_workingCopy).EnforceReach);
         ActionPayloadAccessors.SetSetActiveRoomObject(
             _sourceAction,
             _workingCopy.SelectionCueEffectKey);
@@ -2648,6 +2673,10 @@ public partial class RoomActionEditorDialog : Window
     {
         _workingCopy.StackMovementEffectKey = StackMovementEffectKeyComboBox.SelectedValue as string
             ?? _presentationEffectsCatalogService.GetDefaultMovementEffectKey();
+        _workingCopy.Payload = new StackRoomObjectOnAnotherPayload(
+            _workingCopy.StackMovementEffectKey,
+            StackAutomaticApproachCheckBox.IsChecked == true ? true : null,
+            StackEnforceReachCheckBox.IsChecked == true ? true : null);
         return true;
     }
 
