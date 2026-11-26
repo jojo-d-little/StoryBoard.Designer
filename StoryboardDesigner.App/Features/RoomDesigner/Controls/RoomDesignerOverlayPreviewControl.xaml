@@ -357,6 +357,39 @@
                                                    Foreground="#6D28D9" TextAlignment="Center"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>
+                                    <!-- Spawn span (NE05): swept player footprint, then the segment of anchor positions. -->
+                                    <Rectangle Canvas.Left="{Binding SpawnSpanFootprintLeft}"
+                                               Canvas.Top="{Binding SpawnSpanFootprintTop}"
+                                               Width="{Binding SpawnSpanFootprintWidth}"
+                                               Height="{Binding SpawnSpanFootprintHeight}"
+                                               Fill="#3316A34A" Stroke="#15803D" StrokeThickness="1" StrokeDashArray="4 2"
+                                               IsHitTestVisible="False">
+                                        <Rectangle.Style>
+                                            <Style TargetType="Rectangle">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSpawnSpanFootprint}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Rectangle.Style>
+                                    </Rectangle>
+                                    <Line X1="{Binding SpawnSpanX1}" Y1="{Binding SpawnSpanY1}"
+                                          X2="{Binding SpawnSpanX2}" Y2="{Binding SpawnSpanY2}"
+                                          Stroke="#14532D" StrokeThickness="3" StrokeStartLineCap="Square" StrokeEndLineCap="Square"
+                                          ToolTip="{Binding SpawnSpanToolTip}">
+                                        <Line.Style>
+                                            <Style TargetType="Line">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSpawnSpan}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Line.Style>
+                                    </Line>
                                     <Ellipse Width="24" Height="24"
                                              Canvas.Left="0" Canvas.Top="0"
                                              ToolTip="{Binding ToolTipText}"

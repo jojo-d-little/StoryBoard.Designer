@@ -1085,9 +1085,14 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         PersistUiStateSidecarIfPossible();
     }
 
-    public void NotifyProjectEdited()
+    /// <summary>Marks the project edited and refreshes dependent projections.</summary>
+    /// <param name="refreshRoomEditors">
+    /// When false, open Room Designer tabs are not rebuilt. Use this for edits made inside a Room Designer: its view
+    /// model already applies its own changes, and a rebuild per keystroke resets its selection and editor text.
+    /// </param>
+    public void NotifyProjectEdited(bool refreshRoomEditors = true)
     {
-        NotifyProjectEditedCore(measureSequenceEdit: false);
+        NotifyProjectEditedCore(measureSequenceEdit: false, refreshRoomEditors);
     }
 
     private void NotifySequenceProjectEdited()
@@ -1095,7 +1100,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         NotifyProjectEditedCore(measureSequenceEdit: true);
     }
 
-    private void NotifyProjectEditedCore(bool measureSequenceEdit)
+    private void NotifyProjectEditedCore(bool measureSequenceEdit, bool refreshRoomEditors = true)
     {
         var total = Stopwatch.StartNew();
         var phase = Stopwatch.StartNew();
@@ -1122,9 +1127,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         RefreshSharedPropertyIndicators();
         var sharedPropertiesMs = phase.Elapsed.TotalMilliseconds;
 
-        foreach (var roomEditor in OpenRoomEditors)
+        if (refreshRoomEditors)
         {
-            roomEditor.BuildRoomChildObjects();
+            foreach (var roomEditor in OpenRoomEditors)
+            {
+                roomEditor.BuildRoomChildObjects();
+            }
         }
 
         if (measureSequenceEdit)
@@ -1595,7 +1603,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
             ResolveProjectObjectById,
             EditRoomChildObjectImageFromRoomDesigner,
             area: area,
-            runtimeExportDirectoryAccessor: () => _project.RuntimeExportDirectory);
+            runtimeExportDirectoryAccessor: () => _project.RuntimeExportDirectory,
+            playerObjectResolver: ResolvePlayerCharacterObject);
         created.SelectedRoomDesignerDiagnosticsLevel = SelectedOutputRoomDesignerDiagnosticsLevel;
         OpenRoomEditors.Add(created);
         SelectedRoomEditor = created;
@@ -1659,6 +1668,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         return room.RoomImageCanvasHeight > 0
             ? room.RoomImageCanvasHeight
             : (_project.RoomImageCanvasHeight > 0 ? _project.RoomImageCanvasHeight : 600);
+    }
+
+    private GameObject? ResolvePlayerCharacterObject()
+    {
+        var playerName = _project.PlayerCharacterObjectName?.Trim();
+        return string.IsNullOrWhiteSpace(playerName)
+            ? null
+            : _project.GlobalScope.GameObjects.FirstOrDefault(candidate =>
+                string.Equals(candidate.Name, playerName, StringComparison.OrdinalIgnoreCase));
     }
 
     private GameObject? ResolveProjectObjectById(Guid objectId)

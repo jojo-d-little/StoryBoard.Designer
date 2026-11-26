@@ -22,6 +22,7 @@ public partial class RoomSettingsDialog : Window
     private readonly int _projectDefaultCanvasHeight;
     private readonly int _projectGridCellSize;
     private readonly int? _spawnPointRenderZOrder;
+    private readonly double? _spawnPointSpanWidth;
     private int _roomCanvasWidth;
     private int _roomCanvasHeight;
     private bool _isApplyingPreset;
@@ -49,6 +50,8 @@ public partial class RoomSettingsDialog : Window
         _roomCanvasHeight = _projectDefaultCanvasHeight;
         _projectGridCellSize = initialValues.ProjectRoomGridCellSize > 0 ? initialValues.ProjectRoomGridCellSize : 40;
         _spawnPointRenderZOrder = initialValues.SpawnPoint?.RenderZOrder;
+        // Span width is edited in the Room Designer; the dialog carries it through unchanged.
+        _spawnPointSpanWidth = initialValues.SpawnPoint?.SpanWidth;
         _environmentalEffects = (initialValues.EnvironmentalEffects ?? new List<EnvironmentalEffectDefinition>())
             .Select(CloneEnvironmentalEffect).ToList();
 
@@ -82,7 +85,7 @@ public partial class RoomSettingsDialog : Window
         NormalizeSynonymsText(RoomNameSynonymsTextBox.Text),
         DefaultSpawnPointCheckBox.IsChecked == true
         && TryReadCoordinate(SpawnPointXTextBox.Text, out var spawnX) && TryReadCoordinate(SpawnPointYTextBox.Text, out var spawnY)
-            ? new RoomSpawnPoint(spawnX, spawnY, _spawnPointRenderZOrder, UseExactPosition: UseExactSpawnPositionCheckBox.IsChecked == true)
+            ? new RoomSpawnPoint(spawnX, spawnY, _spawnPointRenderZOrder, UseExactPosition: UseExactSpawnPositionCheckBox.IsChecked == true, SpanWidth: _spawnPointSpanWidth)
             : null,
         Enum.TryParse<RoomEnvironmentType>(EnvironmentTypeComboBox.SelectedItem as string, out var environmentType) ? environmentType : RoomEnvironmentType.Indoor,
         TryReadPercent(SoundLossOverrideTextBox.Text, out var soundLoss) ? soundLoss : null,

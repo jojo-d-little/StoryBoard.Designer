@@ -367,6 +367,8 @@
                                                             <RowDefinition Height="Auto" />
                                                             <RowDefinition Height="Auto" />
                                                             <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
                                                         </Grid.RowDefinitions>
 
                                                         <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" FontWeight="SemiBold" Text="Selected Object / Spawn Transform" />
@@ -472,6 +474,42 @@
                                                                 </Style>
                                                             </CheckBox.Style>
                                                         </CheckBox>
+                                                        <TextBlock Grid.Row="6" Grid.Column="0" Margin="0,8,8,0" VerticalAlignment="Center" Text="Span Width (px)"
+                                                                   ToolTip="{Binding SpawnPointSpanWidthToolTip}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelectedSpawnPoint}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBox Grid.Row="6" Grid.Column="1" Margin="0,8,0,0"
+                                                                 AutomationProperties.Name="Spawn span width"
+                                                                 ToolTip="{Binding SpawnPointSpanWidthToolTip}"
+                                                                 Text="{Binding SelectedSpawnPointSpanWidthText, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
+                                                            <TextBox.Style><Style TargetType="TextBox"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding IsSelectedSpawnPoint}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBox.Style>
+                                                        </TextBox>
+                                                        <TextBlock Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                   Text="{Binding SelectedSpawnPointSpanStatusText}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Setter Property="Foreground" Value="#475569" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelectedSpawnPoint}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding HasSelectedSpawnPointSpanWidthError}" Value="True">
+                                                                            <Setter Property="Foreground" Value="#B91C1C" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                     </Grid>
                                                 </Border>
 

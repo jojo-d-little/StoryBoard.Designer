@@ -17,15 +17,45 @@ public sealed class RoomDesignerRenderOrderItemViewModel : ViewModelBase
         PreviewObject.PropertyChanged += PreviewObject_OnPropertyChanged;
     }
 
-    public RoomDesignerRenderOrderItemViewModel(Room room, RoomSpawnPoint spawnPoint, string spawnPointLabel, string spawnPointMarkerText, int drawOrderZIndex)
+    /// <summary>Creates a render-order item for a spawn point.</summary>
+    /// <param name="spanVisual">Span geometry to draw around the marker, or <see langword="null"/> to draw none.</param>
+    public RoomDesignerRenderOrderItemViewModel(Room room, RoomSpawnPoint spawnPoint, string spawnPointLabel, string spawnPointMarkerText, int drawOrderZIndex,
+        RoomSpawnSpanVisual? spanVisual = null)
     {
         Room = room;
         IsSpawnPoint = true;
         SpawnPoint = spawnPoint;
         SpawnPointLabel = spawnPointLabel;
         SpawnPointMarkerText = spawnPointMarkerText;
+        SpawnSpan = spanVisual;
         _drawOrderZIndex = drawOrderZIndex;
     }
+
+    /// <summary>Span geometry for a spawn point; <see langword="null"/> when no span segment is drawn.</summary>
+    public RoomSpawnSpanVisual? SpawnSpan { get; }
+
+    /// <summary>True when a span segment of anchor positions is drawn for this spawn.</summary>
+    public bool HasSpawnSpan => SpawnSpan is not null;
+
+    // Segment endpoints relative to the spawn anchor (the item's canvas origin).
+    public double SpawnSpanX1 => SpawnSpan is { IsHorizontal: true } span ? -span.Width / 2 : 0;
+    public double SpawnSpanY1 => SpawnSpan is { IsHorizontal: false } span ? -span.Width / 2 : 0;
+    public double SpawnSpanX2 => SpawnSpan is { IsHorizontal: true } span ? span.Width / 2 : 0;
+    public double SpawnSpanY2 => SpawnSpan is { IsHorizontal: false } span ? span.Width / 2 : 0;
+
+    /// <summary>True when the swept player footprint is drawn (the span applies and the player footprint is known).</summary>
+    public bool HasSpawnSpanFootprint => SpawnSpan?.SweptFootprint is not null;
+
+    public double SpawnSpanFootprintLeft => SpawnSpan?.SweptFootprint?.Left ?? 0;
+    public double SpawnSpanFootprintTop => SpawnSpan?.SweptFootprint?.Top ?? 0;
+    public double SpawnSpanFootprintWidth => SpawnSpan?.SweptFootprint?.Width ?? 0;
+    public double SpawnSpanFootprintHeight => SpawnSpan?.SweptFootprint?.Height ?? 0;
+
+    /// <summary>Tooltip describing the span segment.</summary>
+    public string SpawnSpanToolTip => SpawnSpan is { } s
+        ? $"Span {s.Width.ToString("0.##", CultureInfo.InvariantCulture)} px ({(s.IsHorizontal ? "horizontal" : "vertical")}): allowed player anchor positions"
+          + (s.SweptFootprint is null ? "." : "; the shaded area is the player footprint swept across the span (the effective doorway).")
+        : string.Empty;
 
     private Room Room { get; }
 
@@ -47,6 +77,7 @@ public sealed class RoomDesignerRenderOrderItemViewModel : ViewModelBase
 
     public string ToolTipText => IsSpawnPoint
         ? $"{SpawnPointLabel}. Render Z-order: {SpawnPoint?.RenderZOrder?.ToString(CultureInfo.InvariantCulture) ?? "default"}."
+          + (SpawnSpan is null ? string.Empty : $" {SpawnSpanToolTip}")
         : DisplayName;
 
     public int DrawOrderZIndex

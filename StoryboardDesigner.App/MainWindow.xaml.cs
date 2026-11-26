@@ -251,7 +251,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        _viewModel.NotifyProjectEdited();
+        // Room Designer fields update their own tab; rebuilding every open room per keystroke resets the
+        // selection and the text being typed (Navigation exit span, Stage 03).
+        var isRoomDesignerField = FindAncestor<StoryboardDesigner.App.Views.Controls.RoomDesignerWorkspaceView>(textBox) is not null;
+        _viewModel.NotifyProjectEdited(refreshRoomEditors: !isRoomDesignerField);
     }
 
     private void OnAnyToggleChanged(object sender, RoutedEventArgs e)

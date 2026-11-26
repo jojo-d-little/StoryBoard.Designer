@@ -22,6 +22,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
     private readonly Func<Guid, GameObject?>? _definitionResolver;
     private readonly Func<GameObject, bool>? _editRoomChildObjectImageAction;
     private readonly Area? _area;
+    private readonly Func<GameObject?>? _playerObjectResolver;
+    private bool _hasSpanWidthError;
     private readonly Stack<RoomChildMoveUndoEntry> _roomChildMoveUndoStack = new();
     private readonly Stack<RoomImageMoveUndoEntry> _roomImageMoveUndoStack = new();
     private readonly HashSet<GameObject> _definitionSettingsSubscriptions = new();
@@ -56,7 +58,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         bool isSnapToGridEnabled = true,
         Action<RoomDesignerTabViewModel>? onDesignerPreferencesChanged = null,
         Area? area = null,
-        Func<string?>? runtimeExportDirectoryAccessor = null)
+        Func<string?>? runtimeExportDirectoryAccessor = null,
+        Func<GameObject?>? playerObjectResolver = null)
     {
         Room = room;
         _area = area ?? room.ParentScope as Area;
@@ -66,6 +69,7 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         _projectFilePathAccessor = projectFilePathAccessor;
         _runtimeExportDirectoryAccessor = runtimeExportDirectoryAccessor;
         _definitionResolver = definitionResolver;
+        _playerObjectResolver = playerObjectResolver;
         _editRoomChildObjectImageAction = editRoomChildObjectImageAction;
         _designerCanvasWidth = designerCanvasWidth;
         _designerCanvasHeight = designerCanvasHeight;
@@ -145,6 +149,124 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             UpdateSpawnPoint(point, point with { UseExactPosition = value });
             _onEdited?.Invoke();
         }
+    }
+
+    /// <summary>Tooltip for the spawn span width editor.</summary>
+    public string SpawnPointSpanWidthToolTip =>
+        "Optional width in room pixels across the connection's direction of travel, centred on this spawn's coordinate. "
+        + "On exit, automatic approach walks to the nearest position inside the span and then out to the room edge; "
+        + "on arrival, the player's sideways position is kept inside the span. Leave empty (or 0) for point behaviour. "
+        + "Ignored for diagonal and up/down connections, initial entry and reset.";
+
+    /// <summary>
+    /// Editable text for the selected spawn's span width. Empty means omitted; otherwise the value must be a finite
+    /// number &gt;= 0. Invalid input leaves the authored value unchanged and sets <see cref="HasSelectedSpawnPointSpanWidthError"/>.
+    /// </summary>
+    public string SelectedSpawnPointSpanWidthText
+    {
+        get => SelectedRoomRenderOrderItem?.SpawnPoint?.SpanWidth is double width
+            ? width.ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
+        set
+        {
+            if (SelectedRoomRenderOrderItem?.SpawnPoint is not { } point) return;
+            if (!TryParseSpawnSpanWidth(value, out var width))
+            {
+                SetSpanWidthError(true);
+                OnPropertyChanged();
+                return;
+            }
+
+            SetSpanWidthError(false);
+            if (point.SpanWidth == width) return;
+            UpdateSpawnPoint(point, point with { SpanWidth = width });
+            _onEdited?.Invoke();
+        }
+    }
+
+    /// <summary>True when the last span width entry was rejected.</summary>
+    public bool HasSelectedSpawnPointSpanWidthError => _hasSpanWidthError;
+
+    /// <summary>Explains how the selected spawn's span applies, or why the last entry was rejected.</summary>
+    public string SelectedSpawnPointSpanStatusText
+    {
+        get
+        {
+            if (_hasSpanWidthError) return "Span width must be empty or a finite number of pixels ≥ 0.";
+            if (SelectedRoomRenderOrderItem?.SpawnPoint is not { } point) return string.Empty;
+            var direction = ResolveSpawnTravelDirection(_area, Room, point);
+            if (direction is null)
+                return point.SpanWidth is > 0
+                    ? "Span ignored: this spawn has no north, south, east or west connection."
+                    : "Span applies only to north, south, east or west connections.";
+            var axis = direction is Direction10.North or Direction10.South ? "horizontal" : "vertical";
+            return point.SpanWidth is > 0
+                ? $"Span is {axis} across the {direction.Value.ToString().ToLowerInvariant()} connection."
+                : $"No span: point behaviour on the {direction.Value.ToString().ToLowerInvariant()} connection.";
+        }
+    }
+
+    /// <summary>Parses span width text. Empty or whitespace is omitted (<see langword="null"/>); otherwise a finite number &gt;= 0 is required.</summary>
+    public static bool TryParseSpawnSpanWidth(string? text, out double? width)
+    {
+        width = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (!double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            && !double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out parsed))
+            return false;
+        if (!double.IsFinite(parsed) || parsed < 0) return false;
+        width = parsed;
+        return true;
+    }
+
+    /// <summary>
+    /// Direction of travel for the spawn's associated connection, from this room toward the other room, when it is
+    /// cardinal (north, south, east or west); otherwise <see langword="null"/>, meaning a span does not apply.
+    /// </summary>
+    public static Direction10? ResolveSpawnTravelDirection(Area? area, Room room, RoomSpawnPoint point)
+    {
+        if (point.TraversalConnectionId is not Guid traversalId || area is null) return null;
+        var traversal = area.TraversalConnections.FirstOrDefault(connection => connection.TraversalConnectionId == traversalId);
+        if (traversal is null || (traversal.RoomAId != room.Id && traversal.RoomBId != room.Id)) return null;
+        var direction = RoomSpawnPointAuthoringService.DirectionFromRoom(traversal, room.Id);
+        return direction is Direction10.North or Direction10.South or Direction10.East or Direction10.West
+            ? direction
+            : null;
+    }
+
+    /// <summary>
+    /// Canvas geometry for a spawn's span, or <see langword="null"/> when nothing should be drawn (omitted or 0 width,
+    /// or no cardinal connection). The player footprint is included when the project's player object resolves.
+    /// </summary>
+    internal RoomSpawnSpanVisual? BuildSpawnSpanVisual(RoomSpawnPoint point)
+    {
+        if (point.SpanWidth is not double width || !double.IsFinite(width) || width <= 0) return null;
+        var direction = ResolveSpawnTravelDirection(_area, Room, point);
+        if (direction is null) return null;
+
+        double? footprintWidth = null;
+        double? footprintHeight = null;
+        if (_playerObjectResolver?.Invoke() is { } player)
+        {
+            var source = player.ResolveEffectiveDefinitionOwnedSource(_definitionResolver);
+            var size = RoomDesignerPreviewObjectViewModel.ResolveUnrotatedFootprintSize(source, _roomGridCellSize);
+            footprintWidth = size.Width;
+            footprintHeight = size.Height;
+        }
+
+        return new RoomSpawnSpanVisual(
+            IsHorizontal: direction is Direction10.North or Direction10.South,
+            Width: width,
+            PlayerFootprintWidth: footprintWidth,
+            PlayerFootprintHeight: footprintHeight);
+    }
+
+    private void SetSpanWidthError(bool hasError)
+    {
+        if (_hasSpanWidthError == hasError) return;
+        _hasSpanWidthError = hasError;
+        OnPropertyChanged(nameof(HasSelectedSpawnPointSpanWidthError));
+        OnPropertyChanged(nameof(SelectedSpawnPointSpanStatusText));
     }
 
     public IReadOnlyList<RoomDesignerPreviewPlacementComparisonMode> PreviewPlacementComparisonModeOptions { get; } =
@@ -361,13 +483,25 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
                 return;
             }
 
+            // A rebuild replaces the item for the same, unchanged spawn. Re-pushing its field values would overwrite
+            // text the producer is typing in the spawn editors, so only notify them when the spawn itself changed.
+            var spawnFieldsChanged = value?.SpawnPoint is null
+                || _selectedRoomRenderOrderItem?.SpawnPoint is null
+                || value.SpawnPoint != _selectedRoomRenderOrderItem.SpawnPoint;
             _selectedRoomRenderOrderItem = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsSelectedSpawnPoint));
-            OnPropertyChanged(nameof(SelectedSpawnPointFacingOverride));
-            OnPropertyChanged(nameof(SelectedSpawnPointUseExactPosition));
-            OnPropertyChanged(nameof(SelectedSpawnPointX));
-            OnPropertyChanged(nameof(SelectedSpawnPointY));
+            if (spawnFieldsChanged)
+            {
+                OnPropertyChanged(nameof(SelectedSpawnPointFacingOverride));
+                OnPropertyChanged(nameof(SelectedSpawnPointUseExactPosition));
+                _hasSpanWidthError = false;
+                OnPropertyChanged(nameof(HasSelectedSpawnPointSpanWidthError));
+                OnPropertyChanged(nameof(SelectedSpawnPointSpanWidthText));
+                OnPropertyChanged(nameof(SelectedSpawnPointSpanStatusText));
+                OnPropertyChanged(nameof(SelectedSpawnPointX));
+                OnPropertyChanged(nameof(SelectedSpawnPointY));
+            }
             _isUpdatingRenderOrderSelection = true;
             SelectedRoomChildObject = value?.PreviewObject;
             _isUpdatingRenderOrderSelection = false;
@@ -873,6 +1007,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
         RefreshRootPlacementSubscriptions();
         var selectedObjectId = SelectedRoomChildObject?.GameObject.ObjectId;
         var selectedSpawnPoint = _selectedRoomRenderOrderItem?.IsSpawnPoint == true;
+        var selectedSpawnTraversalId = _selectedRoomRenderOrderItem?.SpawnPoint?.TraversalConnectionId;
+        var selectedSpawnIsDefault = _selectedRoomRenderOrderItem?.SpawnPoint?.IsDefault == true;
 
         foreach (var preview in RoomChildObjects)
         {
@@ -924,7 +1060,12 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             : selectedSpawnPoint ? null : RoomChildObjects.FirstOrDefault();
         if (selectedSpawnPoint)
         {
-            SelectedRoomRenderOrderItem = RoomRenderOrderItems.FirstOrDefault(static item => item.IsSpawnPoint);
+            // Keep the same spawn selected across rebuilds (the project-wide edit notification rebuilds on every
+            // keystroke); falling back to the first spawn would jump to the default while the producer types.
+            SelectedRoomRenderOrderItem = RoomRenderOrderItems.FirstOrDefault(item => item.IsSpawnPoint
+                    && item.SpawnPoint?.TraversalConnectionId == selectedSpawnTraversalId
+                    && item.SpawnPoint?.IsDefault == selectedSpawnIsDefault)
+                ?? RoomRenderOrderItems.FirstOrDefault(static item => item.IsSpawnPoint);
         }
 
         OnPropertyChanged(nameof(RenderableRoomChildObjects));
@@ -1007,7 +1148,8 @@ public sealed class RoomDesignerTabViewModel : ViewModelBase, IDisposable
             var spawnOrder = point.RenderZOrder is int authoredSpawnOrder
                 ? authoredSpawnOrder * drawOrderStride
                 : defaultSpawnPointOrder + index * drawOrderStride;
-            var item = new RoomDesignerRenderOrderItemViewModel(Room, point, label, markerText, spawnOrder);
+            var item = new RoomDesignerRenderOrderItemViewModel(Room, point, label, markerText, spawnOrder,
+                BuildSpawnSpanVisual(point));
             RoomPreviewRenderOrderItems.Add(item);
             RoomRenderOrderItems.Add(item);
         }
