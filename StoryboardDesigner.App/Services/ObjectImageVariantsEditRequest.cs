@@ -13,8 +13,6 @@ public sealed record ObjectImageVariantsEditRequest(
     string PreferredImageSourceBucket,
     IReadOnlyList<string>? ImageVariantChooserReferenceTokens = null,
     GamePropertyPickerContext? ImageVariantChooserPickerContext = null,
-    bool IsMovable = false,
-    bool IsMovableDefaultValue = true,
     RuntimeObjectSpatialTypes SpatialType = RuntimeObjectSpatialTypes.SolidObject,
     int StackGroup = 0,
     int FootprintWidthCells = 1,

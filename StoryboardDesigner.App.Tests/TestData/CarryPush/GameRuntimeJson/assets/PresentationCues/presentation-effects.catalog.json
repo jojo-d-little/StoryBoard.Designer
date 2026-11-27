@@ -192,8 +192,8 @@
       "displayName": "Medium",
       "movementHint": "Medium",
       "movementInterpolation": {
-        "frameCount": 5,
-        "secondsPerFrame": 0.1
+        "frameCount": 3,
+        "secondsPerFrame": 0.05
       }
     },
     {

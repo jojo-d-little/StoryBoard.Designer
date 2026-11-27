@@ -300,7 +300,7 @@
                     <ComboBoxItem Content="true" />
                 </ComboBox>
 
-                <CheckBox x:Name="MovableCheckBox" Grid.Row="11" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" Content="Movable" ToolTip="Enables movement interactions and movement-related state for this object." Checked="MovableCheckBox_OnChanged" Unchecked="MovableCheckBox_OnChanged" />
+                <CheckBox x:Name="MovableCheckBox" Grid.Row="11" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" Content="Movable" ToolTip="Unticked objects are fixed: they cannot be moved, pushed, rotated or stacked. Tick to make the object movable; Default Value sets whether it starts movable." Checked="MovableCheckBox_OnChanged" Unchecked="MovableCheckBox_OnChanged" />
                 <TextBlock Grid.Row="11" Grid.Column="1" Margin="10,8,0,0" VerticalAlignment="Center" Foreground="#111827" Text="isMovable" ToolTip="isMovable stores whether this object can be moved at runtime." />
                 <ComboBox x:Name="MovableDefaultValueComboBox" Grid.Row="11" Grid.Column="2" Margin="10,8,0,0" SelectedIndex="1" IsEnabled="{Binding IsChecked, ElementName=MovableCheckBox}" ToolTip="Starting movable state for this object." SelectionChanged="MovableDefaultValueComboBox_OnSelectionChanged">
                     <ComboBoxItem Content="false" />

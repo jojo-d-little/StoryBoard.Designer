@@ -66,7 +66,7 @@ public sealed record ObjectBasicPropertiesEditRequest(
     List<CompositePartRequirement>? CompositeRequiredParts = null,
     string ObjectNameSynonyms = "",
     bool IsMovable = false,
-    bool IsMovableDefaultValue = true,
+    bool IsMovableDefaultValue = false,
     RuntimeObjectSpatialTypes SpatialType = RuntimeObjectSpatialTypes.SolidObject,
     int StackGroup = 0,
     int FootprintWidthCells = 1,

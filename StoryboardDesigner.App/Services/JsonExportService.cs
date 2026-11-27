@@ -937,7 +937,9 @@ public sealed class JsonExportService : IJsonExportService
 
         foreach (var pendingWrite in pendingWrites)
         {
-            File.WriteAllText(pendingWrite.FilePath, pendingWrite.Content);
+            // The generated appearance DTO still carries the retired Movable copies until Contracts
+            // stage 06; strip them so only the top-level isMovable fields are persisted.
+            File.WriteAllText(pendingWrite.FilePath, MovableFeatureLegacyMigration.Migrate(pendingWrite.Content, _jsonOptions, out _));
         }
     }
 
@@ -3764,8 +3766,8 @@ public sealed class JsonExportService : IJsonExportService
         var list = new List<T>();
         foreach (var filePath in Directory.EnumerateFiles(folderPath, $"*{fileSuffix}").OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
         {
-            var json = NormalizeLegacyAuthoredBaseHeight(
-                NormalizePreRetirementComputedPropertyWireName(File.ReadAllText(filePath)));
+            var json = MovableFeatureLegacyMigration.Migrate(NormalizeLegacyAuthoredBaseHeight(
+                NormalizePreRetirementComputedPropertyWireName(File.ReadAllText(filePath))));
             T? item;
             try
             {
@@ -4866,6 +4868,8 @@ public sealed class JsonExportService : IJsonExportService
             ShowWhenContained = isLinkedInstance ? null : obj.ShowWhenContained,
             ContainerPointsDefaultValue = isLinkedInstance ? 1 : obj.ContainerPointsDefaultValue,
             IsOpenable = !isLinkedInstance && obj.IsOpenable,
+            IsMovable = !isLinkedInstance && obj.IsMovable,
+            IsMovableDefaultValue = !isLinkedInstance && obj.IsMovableDefaultValue,
             IsOpenDefaultValue = !isLinkedInstance && obj.IsOpenDefaultValue,
             IsLockable = !isLinkedInstance && obj.IsLockable,
             IsLockedDefaultValue = !isLinkedInstance && obj.IsLockedDefaultValue,
@@ -5080,8 +5084,8 @@ public sealed class JsonExportService : IJsonExportService
             ImageVariants = normalizedVariants,
             ImageVariantChooserScript = obj.ImageVariantChooserScript ?? string.Empty,
             ImageRotationDegrees = obj.ImageRotationDegrees,
-            IsMovable = obj.Appearance?.IsMovable ?? false,
-            IsMovableDefaultValue = obj.Appearance?.IsMovableDefaultValue ?? true,
+            IsMovable = obj.IsMovable,
+            IsMovableDefaultValue = obj.IsMovableDefaultValue,
             ImageTransparency = obj.Appearance?.ImageTransparency ?? 0,
             SpatialType = obj.Appearance?.SpatialType ?? RuntimeObjectSpatialTypes.SolidObject,
             StackGroup = obj.Appearance?.StackGroup ?? obj.Appearance?.LegacyStackOrder ?? 0,
@@ -5947,8 +5951,6 @@ public sealed class JsonExportService : IJsonExportService
         var appearance = new ProjectGameObjectAppearanceDto
         {
             SpatialType = ToRuntimeSpatialType(normalizedSpatialType),
-            IsMovable = obj.IsMovable,
-            IsMovableDefaultValue = obj.IsMovableDefaultValue,
             ImageTransparency = obj.ImageTransparency,
             StackGroup = obj.StackGroup,
             FootprintWidthCells = obj.FootprintWidthCells,
@@ -5979,8 +5981,6 @@ public sealed class JsonExportService : IJsonExportService
             && (appearance.CarryGripPoints?.Count ?? 0) == 0
             && IsDefaultAppearance(
             appearance.SpatialType,
-            appearance.IsMovable,
-            appearance.IsMovableDefaultValue,
             appearance.ImageTransparency,
             appearance.StackGroup,
             appearance.FootprintWidthCells,
@@ -6019,8 +6019,6 @@ public sealed class JsonExportService : IJsonExportService
         var appearance = new RuntimeGameObjectAppearanceDto
         {
             SpatialType = ToRuntimeSpatialType(normalizedSpatialType),
-            IsMovable = effectiveDefinitionOwnedSource.IsMovable,
-            IsMovableDefaultValue = effectiveDefinitionOwnedSource.IsMovableDefaultValue,
             ImageTransparency = effectiveDefinitionOwnedSource.ImageTransparency,
             StackGroup = effectiveDefinitionOwnedSource.StackGroup,
             FootprintWidthCells = effectiveDefinitionOwnedSource.FootprintWidthCells,
@@ -6051,8 +6049,6 @@ public sealed class JsonExportService : IJsonExportService
             && (appearance.CarryGripPoints?.Count ?? 0) == 0
             && IsDefaultAppearance(
             appearance.SpatialType,
-            appearance.IsMovable,
-            appearance.IsMovableDefaultValue,
             appearance.ImageTransparency,
             appearance.StackGroup,
             appearance.FootprintWidthCells,
@@ -6074,8 +6070,6 @@ public sealed class JsonExportService : IJsonExportService
 
     private static bool IsDefaultAppearance(
         RuntimeObjectSpatialTypes spatialType,
-        bool isMovable,
-        bool? isMovableDefaultValue,
         double imageTransparency,
         int stackGroup,
         int footprintWidthCells,
@@ -6094,8 +6088,6 @@ public sealed class JsonExportService : IJsonExportService
     {
         return IsDefaultAppearance(
             spatialType,
-            isMovable,
-            isMovableDefaultValue,
             imageTransparency,
             stackGroup,
             footprintWidthCells,
@@ -6115,8 +6107,6 @@ public sealed class JsonExportService : IJsonExportService
 
     private static bool IsDefaultAppearance(
         RuntimeObjectSpatialTypes spatialType,
-        bool isMovable,
-        bool? isMovableDefaultValue,
         double imageTransparency,
         int stackGroup,
         int footprintWidthCells,
@@ -6134,8 +6124,6 @@ public sealed class JsonExportService : IJsonExportService
         object? movementRestrictions)
     {
                  return spatialType == RuntimeObjectSpatialTypes.SolidObject
-             && isMovable == false
-               && (isMovableDefaultValue ?? true) == true
                && imageTransparency == 0
                && stackGroup == 0
                && footprintWidthCells == 1
@@ -6882,6 +6870,8 @@ public sealed class JsonExportService : IJsonExportService
             ShowWhenContained = effectiveDefinitionOwnedSource.ShowWhenContained,
             ContainerPointsDefaultValue = effectiveDefinitionOwnedSource.ContainerPointsDefaultValue,
             IsOpenable = effectiveDefinitionOwnedSource.IsOpenable,
+            IsMovable = effectiveDefinitionOwnedSource.IsMovable,
+            IsMovableDefaultValue = effectiveDefinitionOwnedSource.IsMovableDefaultValue,
             IsOpenDefaultValue = effectiveDefinitionOwnedSource.IsOpenDefaultValue,
             IsLockable = effectiveDefinitionOwnedSource.IsLockable,
             IsLockedDefaultValue = effectiveDefinitionOwnedSource.IsLockedDefaultValue,
@@ -10198,6 +10188,7 @@ public sealed class JsonExportService : IJsonExportService
         {
             var normalizedJson = NormalizePreRetirementComputedPropertyWireName(json);
             normalizedJson = NormalizeLegacyAuthoredBaseHeight(normalizedJson);
+            normalizedJson = MovableFeatureLegacyMigration.Migrate(normalizedJson);
             normalizedJson = NormalizeLegacySoundEmitterActivationPropertyIds(normalizedJson);
             normalizedJson = CaptureFootprintMatchModeJsonNormalizer.MarkMissingOrUnsupportedAsInvalid(normalizedJson);
             if (typeof(T) == typeof(RoomDto))

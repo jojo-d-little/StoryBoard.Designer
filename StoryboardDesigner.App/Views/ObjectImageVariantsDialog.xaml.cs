@@ -38,8 +38,6 @@ public partial class ObjectImageVariantsDialog : Window
     private readonly IReadOnlyList<string> _chooserReferenceTokens;
     private readonly GamePropertyPickerContext _chooserPickerContext;
     private string _imageVariantChooserScript;
-    private bool _isMovable;
-    private bool _isMovableDefaultValue;
     private RuntimeObjectSpatialTypes _spatialType;
     private int _stackOrder;
     private int _footprintWidthCells;
@@ -88,8 +86,6 @@ public partial class ObjectImageVariantsDialog : Window
         _chooserPickerContext = initial.ImageVariantChooserPickerContext
             ?? throw new ArgumentException("A game-property picker context is required.", nameof(initial));
         _imageVariantChooserScript = initial.ImageVariantChooserScript ?? string.Empty;
-        _isMovable = initial.IsMovable;
-        _isMovableDefaultValue = initial.IsMovableDefaultValue;
         _spatialType = initial.SpatialType;
         _stackOrder = initial.StackGroup < 0 ? 0 : initial.StackGroup;
         _footprintWidthCells = initial.FootprintWidthCells < 1 ? 1 : initial.FootprintWidthCells;
@@ -112,8 +108,6 @@ public partial class ObjectImageVariantsDialog : Window
         _particleEffectVariableFactory = initial.ParticleEffectNewComputedVariableFactory;
         _particleEffectNewVariables = (initial.ParticleEffectNewVariables ?? Array.Empty<GamePropertyDefinition>()).ToList();
 
-        IsMovableCheckBox.IsChecked = _isMovable;
-        SetBooleanComboSelection(MovableDefaultValueComboBox, _isMovableDefaultValue);
         SetStringComboSelection(SpatialTypeComboBox, _spatialType.ToString(), nameof(RuntimeObjectSpatialTypes.SolidObject));
         FootprintWidthTextBox.Text = _footprintWidthCells.ToString(CultureInfo.InvariantCulture);
         FootprintHeightTextBox.Text = _footprintHeightCells.ToString(CultureInfo.InvariantCulture);
@@ -143,10 +137,6 @@ public partial class ObjectImageVariantsDialog : Window
     public double ImageRotationDegrees => _imageRotationDegrees;
 
     public double ImageTransparency => _imageTransparency;
-
-    public bool IsMovable => _isMovable;
-
-    public bool IsMovableDefaultValue => _isMovableDefaultValue;
 
     public RuntimeObjectSpatialTypes SpatialType => _spatialType;
 
@@ -1299,8 +1289,6 @@ public partial class ObjectImageVariantsDialog : Window
 
     private void Save_OnClick(object sender, RoutedEventArgs e)
     {
-        _isMovable = IsMovableCheckBox.IsChecked == true;
-        _isMovableDefaultValue = GetSelectedBoolean(MovableDefaultValueComboBox);
         _spatialType = ParseSpatialType(GetSelectedComboString(SpatialTypeComboBox, nameof(RuntimeObjectSpatialTypes.SolidObject)));
 
         if (!double.TryParse(ImageTransparencyTextBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedImageTransparency)

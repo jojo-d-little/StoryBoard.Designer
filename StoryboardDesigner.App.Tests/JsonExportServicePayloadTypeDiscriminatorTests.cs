@@ -922,17 +922,19 @@ public sealed class JsonExportServicePayloadTypeDiscriminatorTests
             Assert.Equal("target", loadedEcho.EchoMessage);
             Assert.IsType<EchoPayload>(loadedEcho.Payload);
 
+            // Open/Close/Unlock/Lock own an InteractionActionPayload (approach + reach settings)
+            // since the interaction-reach work; unset settings load as omitted (null).
             Assert.Equal("opened", loadedOpen.EchoMessage);
-            Assert.IsType<EchoPayload>(loadedOpen.Payload);
+            Assert.Equal(new InteractionActionPayload(CommandActionType.OpenObject), Assert.IsType<InteractionActionPayload>(loadedOpen.Payload));
 
             Assert.Equal("closed", loadedClose.EchoMessage);
-            Assert.IsType<EchoPayload>(loadedClose.Payload);
+            Assert.Equal(new InteractionActionPayload(CommandActionType.CloseObject), Assert.IsType<InteractionActionPayload>(loadedClose.Payload));
 
             Assert.Equal("unlocked", loadedUnlock.EchoMessage);
-            Assert.IsType<EchoPayload>(loadedUnlock.Payload);
+            Assert.Equal(new InteractionActionPayload(CommandActionType.UnlockObject), Assert.IsType<InteractionActionPayload>(loadedUnlock.Payload));
 
             Assert.Equal("locked", loadedLock.EchoMessage);
-            Assert.IsType<EchoPayload>(loadedLock.Payload);
+            Assert.Equal(new InteractionActionPayload(CommandActionType.LockObject), Assert.IsType<InteractionActionPayload>(loadedLock.Payload));
 
             Assert.Equal("questStarted", loadedSetFlag.FlagName);
             Assert.True(loadedSetFlag.FlagValue);

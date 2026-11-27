@@ -1914,6 +1914,7 @@ public sealed partial class MainWindowViewModel
         registry.Register(new RoomCanvasDimensionsRule());
         registry.Register(new LightingAuthoringValidationRule());
         registry.Register(new ObjectImageTransparencyRangeRule());
+        registry.Register(new GameLevelObjectNotMovableRule());
         if (includeImagePathAvailabilityRule)
         {
             registry.Register(new ImagePathAvailabilityRule());

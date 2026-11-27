@@ -43,7 +43,7 @@ public partial class GameObjectSettingsDialog : Window
     private readonly string _preferredImageSourceBucket;
     private bool _isInitializingMovementUi = true;
     private bool _isMovable;
-    private bool _isMovableDefaultValue = true;
+    private bool _isMovableDefaultValue;
     private RuntimeObjectSpatialTypes _spatialType = RuntimeObjectSpatialTypes.SolidObject;
     private int _stackOrder;
     private int _footprintWidthCells = 1;
@@ -412,8 +412,6 @@ public partial class GameObjectSettingsDialog : Window
             _preferredImageSourceBucket,
             _imageVariantChooserReferenceTokens,
             ImageVariantChooserPickerContext: _imageVariantChooserPickerContext,
-            IsMovable: _isMovable,
-            IsMovableDefaultValue: _isMovableDefaultValue,
             SpatialType: _spatialType,
             StackGroup: _stackOrder,
             FootprintWidthCells: _footprintWidthCells,
@@ -463,11 +461,7 @@ public partial class GameObjectSettingsDialog : Window
         _imageTransparency = dialog.ImageTransparency;
         _imageVariantChooserScript = dialog.ImageVariantChooserScript;
         _imageRotationDegrees = dialog.ImageRotationDegrees;
-        _isMovable = dialog.IsMovable;
-        _isMovableDefaultValue = dialog.IsMovableDefaultValue;
         _spatialType = dialog.SpatialType;
-        MovableCheckBox.IsChecked = _isMovable;
-        SetComboBoxBoolean(MovableDefaultValueComboBox, _isMovableDefaultValue);
         _stackOrder = dialog.StackGroup;
         _footprintWidthCells = dialog.FootprintWidthCells;
         _footprintHeightCells = dialog.FootprintHeightCells;
@@ -1074,7 +1068,14 @@ public partial class GameObjectSettingsDialog : Window
             return;
         }
 
+        var wasMovable = _isMovable;
         _isMovable = MovableCheckBox.IsChecked == true;
+        if (_isMovable && !wasMovable)
+        {
+            // A fresh tick starts movable; the author can still pick false afterwards.
+            SetComboBoxBoolean(MovableDefaultValueComboBox, true);
+        }
+
         _isMovableDefaultValue = GetComboBoxBoolean(MovableDefaultValueComboBox);
 
         if (!_isMovable)

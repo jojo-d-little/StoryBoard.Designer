@@ -361,8 +361,9 @@ public sealed class Bite4BaselineCoverageSmokeTests
     {
         try
         {
-            var textNames = item
-                .FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            // Only the item's own header text: nested TreeItems carry their own names, and
+            // including them made ancestors (e.g. the project root) match descendant names.
+            var textNames = EnumerateOwnHeaderTexts(item)
                 .Select(text => text.Name?.Trim())
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -381,6 +382,29 @@ public sealed class Bite4BaselineCoverageSmokeTests
         return string.IsNullOrWhiteSpace(fallback)
             ? new List<string>()
             : new List<string> { fallback };
+    }
+
+    private static IEnumerable<AutomationElement> EnumerateOwnHeaderTexts(AutomationElement element)
+    {
+        foreach (var child in element.FindAllChildren())
+        {
+            var controlType = child.ControlType;
+            if (controlType == ControlType.TreeItem)
+            {
+                continue;
+            }
+
+            if (controlType == ControlType.Text)
+            {
+                yield return child;
+                continue;
+            }
+
+            foreach (var nested in EnumerateOwnHeaderTexts(child))
+            {
+                yield return nested;
+            }
+        }
     }
 
     private static void ExpandVisibleTreeItems(Tree hierarchyTree, ICollection<string> diagnostics)
@@ -418,9 +442,23 @@ public sealed class Bite4BaselineCoverageSmokeTests
             throw new Xunit.Sdk.XunitException("Cannot activate hierarchy item: Designer main window has no native handle.");
         }
 
-        var clickable = item.TryGetClickablePoint(out var point)
-            ? point
-            : item.BoundingRectangle.Center();
+        // An expanded TreeItem's bounds include all of its children, so its own clickable point
+        // can land on a descendant row (or below the visible tree). Bring it into view and
+        // click its own header text instead.
+        try
+        {
+            item.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
+        }
+        catch (COMException)
+        {
+        }
+
+        var header = EnumerateOwnHeaderTexts(item).FirstOrDefault();
+        var clickable = header is not null && header.TryGetClickablePoint(out var headerPoint)
+            ? headerPoint
+            : item.TryGetClickablePoint(out var point)
+                ? point
+                : item.BoundingRectangle.Center();
 
         var clientPoint = new NativePoint((int)Math.Round((double)clickable.X), (int)Math.Round((double)clickable.Y));
         if (!ScreenToClient(mainWindowHandle, ref clientPoint))
@@ -433,8 +471,7 @@ public sealed class Bite4BaselineCoverageSmokeTests
         PostHierarchyMouseMessage(mainWindowHandle, WmLButtonDown, MkLButton, coordinates);
         PostHierarchyMouseMessage(mainWindowHandle, WmLButtonUp, 0, coordinates);
         PostHierarchyMouseMessage(mainWindowHandle, WmLButtonDoubleClick, MkLButton, coordinates);
-        PostHierarchyMouseMessage(mainWindowHandle, WmLButtonUp, 0, coordinates);
-    }
+        PostHierarchyMouseMessage(mainWindowHandle, WmLButtonUp, 0, coordinates);    }
 
     private static void PostHierarchyMouseMessage(nint windowHandle, uint message, nuint wParam, nint lParam)
     {

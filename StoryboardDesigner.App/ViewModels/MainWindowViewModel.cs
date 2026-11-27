@@ -944,7 +944,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         return $"\"{escaped}\"";
     }
 
-    private static int SnapNonCardinalRoomObjectRotationsToQuarterTurns(ProjectModel project)
+    internal static int SnapNonCardinalRoomObjectRotationsToQuarterTurns(ProjectModel project)
     {
         var snappedCount = 0;
 

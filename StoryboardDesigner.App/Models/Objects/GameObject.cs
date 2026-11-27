@@ -19,7 +19,7 @@ public sealed class GameObject : ScopeNodeBase, INotifyPropertyChanged
     private bool _isActivatable;
     private bool _isHidable;
     private bool _isMovable;
-    private bool _isMovableDefaultValue = true;
+    private bool _isMovableDefaultValue;
     private RuntimeObjectSpatialTypes _spatialType = RuntimeObjectSpatialTypes.SolidObject;
     private bool _isCapacityPointShareDividerEnabled;
     private bool _isOpenDefaultValue;

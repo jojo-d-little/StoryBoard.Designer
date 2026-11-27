@@ -1,11 +1,1 @@
-{
-  "uiState": {
-    "planetName": "",
-    "countryName": "",
-    "areaName": "",
-    "selectedWorkspaceTabIndex": 0,
-    "lastSelectedNodePath": "project:global",
-    "lastTreeValidationActionId": "validate-whole-project",
-    "lastTreeValidationCompletionMode": "FullReport"
-  }
-}
+{"uiState":{"planetName":"","countryName":"","areaName":"","selectedWorkspaceTabIndex":0,"lastSelectedNodePath":"project:global","lastTreeValidationActionId":"validate-whole-project","lastTreeValidationCompletionMode":"FullReport","quickAccessRecentSectionRatio":0.5,"recentHierarchyNodes":[],"hierarchyBookmarks":[]}}
