@@ -445,6 +445,10 @@ public partial class RoomActionEditorDialog : Window
         MoveMovementEffectKeyComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
         MoveToMovementEffectComboBox.ItemsSource = configuredMovementEffects;
         MoveToMovementEffectComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
+        PushMovementEffectComboBox.ItemsSource = configuredMovementEffects;
+        PushMovementEffectComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
+        DropMovementEffectComboBox.ItemsSource = configuredMovementEffects;
+        DropMovementEffectComboBox.SelectedValuePath = nameof(MovementEffectChoiceItem.EffectKey);
         MoveTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
         PushTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
         MoveToTravelVisualizationModeComboBox.ItemsSource = Enum.GetValues<MovementTravelVisualizationMode>();
@@ -2262,7 +2266,7 @@ public partial class RoomActionEditorDialog : Window
         PushDestinationTextBox.Text = payload.DestinationToken ?? string.Empty;
         PushDistanceTextBox.Text = payload.DistanceInCells?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         PushDefaultDistanceTextBox.Text = payload.DefaultDistanceInCells.ToString(CultureInfo.InvariantCulture);
-        PushMovementEffectTextBox.Text = payload.MovementEffectKey ?? string.Empty;
+        SetEditableMovementEffect(PushMovementEffectComboBox, payload.MovementEffectKey);
         PushTravelVisualizationModeComboBox.SelectedItem = payload.TravelVisualizationMode;
         PushAutomaticApproachCheckBox.IsChecked = payload.AutomaticApproach;
     }
@@ -2273,8 +2277,26 @@ public partial class RoomActionEditorDialog : Window
         DropActorTextBox.Text = payload.Actor ?? string.Empty;
         DropItemTextBox.Text = payload.Item ?? string.Empty;
         DropDirectionTextBox.Text = payload.DirectionToken ?? string.Empty;
-        DropMovementEffectComboBox.Text = payload.MovementEffectKey ?? string.Empty;
+        SetEditableMovementEffect(DropMovementEffectComboBox, payload.MovementEffectKey);
     }
+
+    private void SetEditableMovementEffect(System.Windows.Controls.ComboBox comboBox, string? effectKey)
+    {
+        if (!string.IsNullOrWhiteSpace(effectKey)
+            && _presentationEffectsCatalogService.IsConfiguredMovementEffectKey(effectKey))
+        {
+            comboBox.SelectedValue = effectKey;
+        }
+        else
+        {
+            comboBox.Text = effectKey ?? string.Empty;
+        }
+    }
+
+    private static string? GetEditableMovementEffect(System.Windows.Controls.ComboBox comboBox) =>
+        comboBox.SelectedItem is MovementEffectChoiceItem selectedEffect
+            ? selectedEffect.EffectKey
+            : NormalizeOptional(comboBox.Text);
 
     private void LoadCarryObjectEditorInputs()
     {
@@ -2503,7 +2525,7 @@ public partial class RoomActionEditorDialog : Window
             actor,
             item,
             direction,
-            NormalizeOptional(DropMovementEffectComboBox.Text));
+            GetEditableMovementEffect(DropMovementEffectComboBox));
         return true;
     }
 
@@ -2553,7 +2575,7 @@ public partial class RoomActionEditorDialog : Window
         ActionPayloadAccessors.SetPushRoomObjectOnGrid(
             _workingCopy, actor, target, NormalizeOptional(PushDirectionTextBox.Text),
             NormalizeOptional(PushDestinationTextBox.Text), requestedDistance, defaultDistance,
-            NormalizeOptional(PushMovementEffectTextBox.Text),
+            GetEditableMovementEffect(PushMovementEffectComboBox),
             PushTravelVisualizationModeComboBox.SelectedItem is MovementTravelVisualizationMode selectedTravelMode
                 ? selectedTravelMode
                 : null,

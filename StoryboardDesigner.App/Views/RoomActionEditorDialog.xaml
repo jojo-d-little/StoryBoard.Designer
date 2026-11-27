@@ -684,7 +684,10 @@
                     <TextBlock Grid.Row="3" Text="Direction Override" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <TextBox x:Name="DropDirectionTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional floor direction; blank uses the command or nearby-placement search." />
                     <TextBlock Grid.Row="4" Text="Movement Effect" VerticalAlignment="Center" Margin="0,0,8,10" />
-                    <ComboBox x:Name="DropMovementEffectComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" ToolTip="Optional presentation effect key." />
+                    <ComboBox x:Name="DropMovementEffectComboBox" Grid.Row="4" Grid.Column="1" Margin="0,0,0,10" IsEditable="True"
+                              ItemTemplate="{StaticResource MovementEffectChoiceTemplate}"
+                              TextSearch.TextPath="EffectKey"
+                              ToolTip="Optional presentation effect key." />
                 </Grid>
 
                 <Grid x:Name="MoveRoomObjectOnGridEditorPanel" Visibility="Collapsed">
@@ -797,7 +800,10 @@
                     <TextBlock Grid.Row="6" Text="Default Distance" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <TextBox x:Name="PushDefaultDistanceTextBox" Grid.Row="6" Grid.Column="1" Margin="0,0,0,10" ToolTip="Finite fallback when the command omits distance. Defaults to one cell." />
                     <TextBlock Grid.Row="7" Text="Movement Effect" VerticalAlignment="Center" Margin="0,0,8,10" />
-                    <ComboBox x:Name="PushMovementEffectTextBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,10" IsEditable="True" ToolTip="Optional presentation-effects catalog key." />
+                    <ComboBox x:Name="PushMovementEffectComboBox" Grid.Row="7" Grid.Column="1" Margin="0,0,0,10" IsEditable="True"
+                              ItemTemplate="{StaticResource MovementEffectChoiceTemplate}"
+                              TextSearch.TextPath="EffectKey"
+                              ToolTip="Optional presentation-effects catalog key." />
                     <TextBlock Grid.Row="8" Text="Travel Visualization" VerticalAlignment="Center" Margin="0,0,8,10" />
                     <ComboBox x:Name="PushTravelVisualizationModeComboBox" Grid.Row="8" Grid.Column="1" Margin="0,0,0,10" ToolTip="Optional travel animation mode; blank uses the runtime default." />
                     <TextBlock Grid.Row="9" Text="Automatic approach" VerticalAlignment="Center" Margin="0,0,8,10" />
